@@ -194,10 +194,9 @@ public class SystemTests {
                     r.level.setDayTime(1000);
                     r.mind.nextBeat = 0;
                 }).idle(4000).check("tagsueber passiert nichts, wenn nurNachts an ist", () -> r.mind.log.isEmpty())
-                .then(() -> {
-                    r.level.setDayTime(14000);
-                    r.mind.nextBeat = 0;
-                }).until("nachts laeuft die Regie", 9000, () -> !r.mind.log.isEmpty())
+                .then(() -> r.level.setDayTime(14000)).idle(25).each(() -> {
+                    if (r.level.getGameTime() % 100 == 0) r.mind.nextBeat = 0;
+                }).until("nachts laeuft die Regie", 9000, () -> !r.mind.log.isEmpty()).each(() -> {})
                 .then(() -> {
                     r.mind.pausedUntil = Long.MAX_VALUE / 2;
                     r.mind.stopScenes();

@@ -321,6 +321,37 @@ public class EventTests {
                         && r.level.getBlockState(r.site.door().above()).getValue(DoorBlock.OPEN)).go();
     }
 
+    @GameTest(template = EMPTY, batch = "tuer2", timeoutTicks = LONG)
+    public static void tuerSicher(GameTestHelper h) {
+        Run r = new Run(h, "Die Tuer bleibt zu, wenn etwas passieren koennte");
+        Cow[] cow = {null};
+        r.join(r.site.front(30), 0f, 1).then(() -> {
+            r.site.house();
+            r.site.known(r);
+            cow[0] = EntityType.COW.create(r.level);
+            Vec3 p = r.site.spot(4.5, 0, 5.5);
+            cow[0].moveTo(p.x, p.y, p.z, 0, 0);
+            r.level.addFreshEntity(cow[0]);
+        }).idle(3).launch("tuer").idle(120).check("nicht mit Tier im Haus", () -> !r.happened("tuer"))
+                .then(() -> {
+                    cow[0].discard();
+                    r.level.setDayTime(14000);
+                }).idle(120).check("nicht nachts", () -> !r.happened("tuer"))
+                .then(() -> r.level.setDayTime(2000)).happens("tuer", 60).ends("tuer", 3).go();
+    }
+
+    @GameTest(template = EMPTY, batch = "fackel2", timeoutTicks = LONG)
+    public static void fackelSicher(GameTestHelper h) {
+        Run r = new Run(h, "Am Haus faellt keine Fackel, wenn es dunkel wuerde");
+        r.join(r.site.front(30), 0f, 2).then(() -> {
+            r.site.house();
+            r.site.known(r);
+            r.mind.arcs.torchPlaced(r.site.at(4, 0, 4));
+        }).launch("fackel").idle(120).check("einzige Fackel bleibt stehen", () -> r.level.getBlockState(r.site.at(4, 0, 4)).is(Blocks.TORCH))
+                .then(() -> r.level.setBlock(r.site.at(6, 0, 6), Blocks.LANTERN.defaultBlockState(), 3)).happens("fackel", 60).ends("fackel", 3)
+                .check("mit zweiter Lichtquelle faellt sie", () -> r.level.getBlockState(r.site.at(4, 0, 4)).isAir()).go();
+    }
+
     @GameTest(template = EMPTY, batch = "truhe", timeoutTicks = LONG)
     public static void truhe(GameTestHelper h) {
         Run r = new Run(h, "Umgeraeumt");

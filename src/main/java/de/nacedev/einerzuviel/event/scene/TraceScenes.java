@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.decoration.Painting;
@@ -111,11 +112,17 @@ public final class TraceScenes {
             for (BlockPos p : mixed(mind.home.doors(level))) {
                 BlockState s = level.getBlockState(p);
                 if (!(s.getBlock() instanceof DoorBlock d) || !d.type().canOpenByHand()) continue;
+                if (!s.getValue(DoorBlock.OPEN) && !harmless(p)) continue;
                 if (!WorldGuard.unseen(level, p) || !WorldGuard.unseen(level, p.above())) continue;
                 level.setBlock(p, s.cycle(DoorBlock.OPEN), Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
                 return true;
             }
             return false;
+        }
+
+        /** Oeffnen nur am Tag und nur, wenn kein Tier und kein Dorfbewohner hinauslaufen kann. */
+        private boolean harmless(BlockPos door) {
+            return level.isDay() && level.getEntitiesOfClass(Mob.class, new AABB(door).inflate(12, 5, 12), Mob::isAlive).isEmpty();
         }
     }
 
@@ -240,6 +247,7 @@ public final class TraceScenes {
             for (BlockPos p : mixed(mind.arcs.torches)) {
                 double d = Math.sqrt(p.distToCenterSqr(player.position()));
                 if (d < 7 || d > 72 || !WorldGuard.loaded(level, p)) continue;
+                if (mind.home.distance(Vec3.atCenterOf(p)) < 26 && !staysLit(p)) continue;
                 BlockState s = level.getBlockState(p);
                 if (!(s.getBlock() instanceof TorchBlock)) {
                     mind.arcs.torches.remove(p);
@@ -252,6 +260,14 @@ public final class TraceScenes {
                 mind.arcs.torches.remove(p);
                 mind.presence.moveTo(Vec3.atCenterOf(p));
                 return true;
+            }
+            return false;
+        }
+
+        /** Am Haus faellt nur eine Fackel, wenn eine andere Lichtquelle nah genug ist. Sonst koennten Monster entstehen. */
+        private boolean staysLit(BlockPos torch) {
+            for (BlockPos p : BlockPos.betweenClosed(torch.offset(-6, -2, -6), torch.offset(6, 3, 6))) {
+                if (!p.equals(torch) && p.distManhattan(torch) <= 7 && level.getBlockState(p).getLightEmission(level, p) >= 12) return true;
             }
             return false;
         }
@@ -301,10 +317,19 @@ public final class TraceScenes {
                 if (d < 12 || d > RADIUS || !level.hasChunk(x >> 4, z >> 4)) continue;
                 BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
                 BlockState s = level.getBlockState(top);
-                if (s.is(Blocks.PUMPKIN)) pumpkins.add(top);
+                if (s.is(Blocks.PUMPKIN) && !harvest(top)) pumpkins.add(top);
                 else if (d > 17 && d < 34 && s.is(Blocks.GRASS_BLOCK) && level.getBlockState(top.above()).isAir()
                         && dice.chance(0.04f)) meadow.add(top.above());
             }
+        }
+
+        /** Kuerbisse an einer Ranke gehoeren zum Feld des Spielers. */
+        private boolean harvest(BlockPos p) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockState s = level.getBlockState(p.relative(d));
+                if (s.is(Blocks.ATTACHED_PUMPKIN_STEM) || s.is(Blocks.PUMPKIN_STEM)) return true;
+            }
+            return false;
         }
 
         @Override

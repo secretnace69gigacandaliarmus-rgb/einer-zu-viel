@@ -44,17 +44,17 @@ public final class Config {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
         b.comment("Wie oft und wie schnell").push("regie");
-        ENABLED = b.comment("Hauptschalter fuer alle Ereignisse")
+        ENABLED = b.comment("Hauptschalter für alle Ereignisse")
                 .define("aktiv", true);
-        FREQUENCY = b.comment("Haeufigkeit der Ereignisse. 0.5 = halb so oft, 2.0 = doppelt so oft. Weniger ist meistens gruseliger.")
+        FREQUENCY = b.comment("Häufigkeit der Ereignisse. 0.5 = halb so oft, 2.0 = doppelt so oft. Weniger ist meistens gruseliger.")
                 .defineInRange("haeufigkeit", 1.0, 0.1, 5.0);
-        PROGRESS = b.comment("Wie schnell das Wesen dazulernt. 1.0 = alle vier Phasen in etwa fuenf bis acht Spielstunden.")
+        PROGRESS = b.comment("Wie schnell das Wesen dazulernt. 1.0 = alle vier Phasen in etwa fünf bis acht Spielstunden.")
                 .defineInRange("fortschritt", 1.0, 0.0, 20.0);
         GRACE_MINUTES = b.comment("Minuten ohne jedes Ereignis, wenn ein Spieler die Mod zum ersten Mal erlebt")
                 .defineInRange("schonfristMinuten", 15, 0, 600);
         ONLY_AT_NIGHT = b.comment("Ereignisse nur nachts oder unter der Erde")
                 .define("nurNachts", false);
-        IN_CREATIVE = b.comment("Laeuft die Regie auch im Kreativmodus? (Befehle funktionieren dort immer)")
+        IN_CREATIVE = b.comment("Läuft die Regie auch im Kreativmodus? (Befehle funktionieren dort immer)")
                 .define("imKreativmodus", false);
         DIMENSIONS = b.comment("In diesen Dimensionen ist das Wesen aktiv")
                 .defineListAllowEmpty(List.of("dimensionen"), () -> List.of("minecraft:overworld"), o -> o instanceof String);
@@ -65,11 +65,11 @@ public final class Config {
         b.pop();
 
         b.comment("Eingriffe in die Welt. Die Spielregel mobGriefing=false schaltet sie ebenfalls ab.").push("welt");
-        CHANGE_WORLD = b.comment("Darf das Wesen Tueren, Fackeln, Rahmen und Blumen veraendern? Es geht nie etwas verloren.")
+        CHANGE_WORLD = b.comment("Darf das Wesen Türen, Fackeln, Rahmen und Blumen verändern? Es geht nie etwas verloren.")
                 .define("weltVeraendern", true);
-        CHANGE_CONTAINERS = b.comment("Darf es zwei Stapel in Truhen und Faessern vertauschen?")
+        CHANGE_CONTAINERS = b.comment("Darf es zwei Stapel in Truhen und Fässern vertauschen?")
                 .define("truhenUmraeumen", true);
-        BUILD_STRUCTURES = b.comment("Darf es unter der Erde etwas anlegen (Zimmer, Nest, Gegenstollen)? Nur in natuerlichem Gestein.")
+        BUILD_STRUCTURES = b.comment("Darf es unter der Erde etwas anlegen (Zimmer, Nest, Gegenstollen)? Nur in natürlichem Gestein.")
                 .define("bauwerke", true);
         b.pop();
 
@@ -83,11 +83,11 @@ public final class Config {
 
         ForgeConfigSpec.Builder c = new ForgeConfigSpec.Builder();
         c.comment("Darstellung bei dir").push("client");
-        VOLUME = c.comment("Lautstaerke der eigenen Geraeusche dieser Mod")
+        VOLUME = c.comment("Lautstärke der eigenen Geräusche dieser Mod")
                 .defineInRange("lautstaerke", 1.0, 0.0, 1.5);
-        FOG = c.comment("Darf sich die Sichtweite langsam veraendern?")
+        FOG = c.comment("Darf sich die Sichtweite langsam verändern?")
                 .define("nebel", true);
-        SILENCE = c.comment("Darf die Mod Umgebungsgeraeusche verstummen lassen? Monster bleiben immer hoerbar.")
+        SILENCE = c.comment("Darf die Mod Umgebungsgeräusche verstummen lassen? Monster bleiben immer hörbar.")
                 .define("stille", true);
         SHOW_OWN_SKIN = c.comment("Darf die Gestalt mit der Zeit deinen Skin tragen? Aus = immer nur ein Umriss.")
                 .define("eigenerSkin", true);

@@ -46,7 +46,7 @@ public final class LieScenes {
 
         @Override
         public boolean onBed(BlockPos pos) {
-            if (isDone() || now().danger()) return false;
+            if (isDone() || !calm()) return false;
             player.displayClientMessage(Component.translatable("block.minecraft.bed.occupied"), true);
             trigger();
             finish();
@@ -78,7 +78,7 @@ public final class LieScenes {
                 finish();
                 return;
             }
-            if (player.isSleeping() && player.getSleepTimer() == 15 && level.players().size() == 1) {
+            if (player.isSleeping() && player.getSleepTimer() == 15 && calm() && level.players().size() == 1) {
                 int sleeping = mind.stage() >= 4 ? 2 : 1;
                 player.displayClientMessage(Component.translatable("sleep.players_sleeping", sleeping, 2), true);
                 trigger();

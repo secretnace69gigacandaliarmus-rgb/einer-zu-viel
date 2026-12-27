@@ -785,7 +785,7 @@ public final class ClientSelftest {
         time(18000);
         teleport(() -> site.front(2), 0f);
         // Zweimal hin und her, damit eine Spur entsteht
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             float yaw = i % 2 == 0 ? 0f : 180f;
             act("losgehen", () -> {
                 MC.player.setYRot(yaw);
@@ -1073,6 +1073,12 @@ public final class ClientSelftest {
             if (stuck[0] > 30) {
                 stuck[0] = 0;
                 MC.player.setYRot(MC.player.getYRot() + 130);
+            }
+            // Alle anderthalb Minuten ein anderer Ort, und nicht im Meer verschwinden
+            Vec3[] tour = {hills, forest, site.front(4), cave == null ? forest : cave};
+            if (t % 1800 == 0 || MC.player.isInWater() && t % 100 == 0) {
+                Vec3 to = tour[(int) (t / 1800 % tour.length)];
+                server().execute(() -> me().teleportTo(me().serverLevel(), to.x, to.y, to.z, 0f, 0f));
             }
             if (t % 20 == 0) {
                 Snapshot now = mind().snapshot;

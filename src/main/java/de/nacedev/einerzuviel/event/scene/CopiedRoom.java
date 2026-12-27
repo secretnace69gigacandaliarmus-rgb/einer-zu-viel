@@ -202,6 +202,24 @@ public final class CopiedRoom extends Scene {
         level.setBlock(door.above(), d.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
 
         mistakes(center, wall);
+        light(center);
+    }
+
+    /** Im Dunkeln koennten im Zimmer Monster entstehen. Hat die Vorlage kein Licht, bekommt die Kopie eine Fackel. */
+    private void light(BlockPos center) {
+        for (int i = 0; i < cells.length; i++) {
+            BlockPos p = RoomTemplate.pos(center, i);
+            if (cells[i] != null && level.getBlockState(p).getLightEmission(level, p) > 7) return;
+        }
+        for (int i = 0; i < cells.length; i++) {
+            BlockPos p = RoomTemplate.pos(center, i);
+            if (cells[i] == null || p.getY() != center.getY() || !level.getBlockState(p).isAir()) continue;
+            BlockState torch = Blocks.TORCH.defaultBlockState();
+            if (torch.canSurvive(level, p)) {
+                level.setBlock(p, torch, Block.UPDATE_ALL);
+                return;
+            }
+        }
     }
 
     private Block doorType() {
