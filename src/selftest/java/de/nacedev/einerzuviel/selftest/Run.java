@@ -16,6 +16,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -53,6 +54,11 @@ final class Run {
         // Jeder Test bekommt sein eigenes Gelaende, weit weg von den anderen.
         this.site = new Site(level, new BlockPos(3000 + 640 * count++, -60, 0));
         this.level.setDayTime(6000);
+        for (GameRules.Key<GameRules.BooleanValue> rule : List.of(GameRules.RULE_DOMOBSPAWNING, GameRules.RULE_WEATHER_CYCLE,
+                GameRules.RULE_DOINSOMNIA, GameRules.RULE_DO_PATROL_SPAWNING, GameRules.RULE_DO_TRADER_SPAWNING)) {
+            level.getGameRules().getRule(rule).set(false, level.getServer());
+        }
+        level.setWeatherParameters(1000000, 0, false, false);
     }
 
     // ------------------------------------------------------------------ Aufbau
@@ -232,7 +238,7 @@ final class Run {
         if (mind != null) mind.stopScenes();
         if (fake != null) fake.leave();
         others.forEach(Fake::leave);
-        level.getServer().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer());
+        level.getServer().getGameRules().getRule(GameRules.RULE_MOBGRIEFING).set(true, level.getServer());
     }
 
     /** Setzt alle Einstellungen nach einem Test zurueck. */

@@ -45,5 +45,5 @@ jobs:
           NUR: ${{ vars.NUR }}
         run: |
           chmod +x gradlew
-          mkdir -p run-gametest
-          ./gradlew runGameTestServer --no-daemon -Pnur="Stille,Versatz"
+          mkdir -p run-gametest && cp tools/testwelt.properties run-gametest/server.properties
+          ./gradlew runGameTestServer --no-daemon -Pnur="${NUR}"
