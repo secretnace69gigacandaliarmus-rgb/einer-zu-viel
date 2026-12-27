@@ -11,6 +11,7 @@ import de.nacedev.einerzuviel.core.HorrorDirector;
 import de.nacedev.einerzuviel.core.MindStore;
 import de.nacedev.einerzuviel.core.PlayerMind;
 import de.nacedev.einerzuviel.core.Snapshot;
+import de.nacedev.einerzuviel.core.logic.Dice;
 import de.nacedev.einerzuviel.core.logic.PresenceState;
 import de.nacedev.einerzuviel.event.Events;
 import de.nacedev.einerzuviel.event.Scene;
@@ -21,6 +22,7 @@ import de.nacedev.einerzuviel.net.WhisperMessage;
 import de.nacedev.einerzuviel.presence.PresenceEntity;
 import de.nacedev.einerzuviel.presence.Spots;
 import de.nacedev.einerzuviel.registry.ModRegistry;
+import de.nacedev.einerzuviel.util.WorldGuard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractSelectionList;
@@ -41,6 +43,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -356,6 +359,7 @@ public final class ClientSelftest {
         settings();
         createWorld();
         prepare();
+        terrain();
         figures();
         lies();
         perception();
@@ -454,14 +458,27 @@ public final class ClientSelftest {
     private static Vec3 woods(ServerLevel level, BlockPos from) {
         Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(BiomeTags.IS_FOREST), from, 3000, 32, 64);
         if (found == null) return null;
-        // Ein freier Platz mit Baeumen ringsum, kein Baumwipfel
-        for (int i = 0; i < 400; i++) {
-            RandomSource r = level.random;
-            Vec3 p = surface(level, found.getFirst().getX() + r.nextInt(121) - 60, found.getFirst().getZ() + r.nextInt(121) - 60);
+        // Ein Platz mit moeglichst vielen Staemmen in passender Entfernung
+        Vec3 best = surface(level, found.getFirst().getX(), found.getFirst().getZ());
+        int most = -1;
+        RandomSource r = RandomSource.create(3);
+        for (int i = 0; i < 60; i++) {
+            Vec3 p = surface(level, found.getFirst().getX() + r.nextInt(161) - 80, found.getFirst().getZ() + r.nextInt(161) - 80);
             BlockPos b = BlockPos.containing(p);
-            if (Spots.standable(level, b) && level.getBlockState(b.below()).is(Blocks.GRASS_BLOCK)) return p;
+            if (!Spots.standable(level, b) || !level.getBlockState(b.below()).is(Blocks.GRASS_BLOCK)) continue;
+            int trunks = 0;
+            for (int x = -34; x <= 34; x += 2) {
+                for (int z = -34; z <= 34; z += 2) {
+                    BlockPos top = BlockPos.containing(surface(level, b.getX() + x, b.getZ() + z)).below();
+                    if (x * x + z * z > 16 * 16 && level.getBlockState(top).is(BlockTags.LOGS)) trunks++;
+                }
+            }
+            if (trunks > most) {
+                most = trunks;
+                best = p;
+            }
         }
-        return surface(level, found.getFirst().getX(), found.getFirst().getZ());
+        return best;
     }
 
     /** Baumloses Land mit Hoehenunterschieden. */
@@ -472,7 +489,7 @@ public final class ClientSelftest {
         Vec3 best = null;
         double spread = -1;
         for (int i = 0; i < 40; i++) {
-            Vec3 p = surface(level, found.getFirst().getX() + level.random.nextInt(161) - 80, found.getFirst().getZ() + level.random.nextInt(161) - 80);
+            Vec3 p = surface(level, found.getFirst().getX() + RandomSource.create(level.random.nextLong()).nextInt(161) - 80, found.getFirst().getZ() + RandomSource.create(level.random.nextLong()).nextInt(161) - 80);
             if (!Spots.standable(level, BlockPos.containing(p))) continue;
             double highest = 0;
             for (int k = 0; k < 8; k++) {
@@ -502,13 +519,27 @@ public final class ClientSelftest {
                     }
                 }
                 BlockPos p = new BlockPos(from.getX() + dx, min, from.getZ() + dz);
-                if (max - min < bestSpread && min > level.getSeaLevel() && level.getFluidState(p.below()).isEmpty()) {
+                if (max - min < bestSpread && min > level.getSeaLevel() + 1 && dry(level, p)) {
                     bestSpread = max - min;
                     best = p;
                 }
             }
         }
         return best;
+    }
+
+    /** Kein Wasser rundum und unter dem Haus genug natuerlicher Boden fuer das Nest. */
+    private static boolean dry(ServerLevel level, BlockPos p) {
+        for (int x = -10; x <= 20; x += 5) {
+            for (int z = -10; z <= 60; z += 7) {
+                BlockPos q = BlockPos.containing(surface(level, p.getX() + x, p.getZ() + z)).below();
+                if (!level.getFluidState(q).isEmpty()) return false;
+            }
+        }
+        for (int y = 3; y <= 14; y++) {
+            if (!WorldGuard.natural(level.getBlockState(p.offset(3, -y, 2)))) return false;
+        }
+        return true;
     }
 
     private static Vec3 hollow(ServerLevel level, BlockPos near) {
@@ -526,6 +557,35 @@ public final class ClientSelftest {
             }
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ Wie oft klappt die Platzsuche in echter Landschaft?
+
+    private static void terrain() {
+        int[] hits = new int[4];
+        int[] all = {0};
+        for (int i = 0; i < 8; i++) {
+            int n = i;
+            teleport(() -> {
+                double a = n * Math.PI / 4;
+                BlockPos spawn = server().overworld().getSharedSpawnPos();
+                return surface(server().overworld(), spawn.getX() + (int) (Math.cos(a) * 700), spawn.getZ() + (int) (Math.sin(a) * 700));
+            }, 0f);
+            server("Platzsuche messen", 30, () -> {
+                ServerPlayer p = me();
+                Dice dice = Ctx.dice(p.level().random);
+                for (int k = 0; k < 6; k++) {
+                    p.setYRot(k * 60f);
+                    all[0]++;
+                    if (Spots.tree(p, 16, 38, dice) != null) hits[0]++;
+                    if (Spots.ridge(p, 45, 110, dice) != null || Spots.open(p, 42, 76, 8, 55, true, dice) != null) hits[1]++;
+                    if (Spots.open(p, 22, 40, 6, 42, true, dice) != null) hits[2]++;
+                    if (Spots.open(p, 8, 16, 31, 42, true, dice) != null) hits[3]++;
+                }
+            });
+        }
+        act("Quoten", () -> note(String.format("Platz gefunden in echter Landschaft (%d Versuche): Waldrand %d %%, Huegel %d %%, Gruss %d %%, Augenwinkel %d %%",
+                all[0], hits[0] * 100 / all[0], hits[1] * 100 / all[0], hits[2] * 100 / all[0], hits[3] * 100 / all[0])));
     }
 
     // ------------------------------------------------------------------ Die Gestalt
@@ -584,6 +644,24 @@ public final class ClientSelftest {
             fov(70);
             stage(imitation);
             idle(12);
+        }
+
+        // Nahaufnahme: Umriss, halb erkannt, fast du
+        for (int imitation : new int[]{25, 62, 95}) {
+            stage(imitation);
+            time(imitation == 25 ? 13000 : 6000);
+            teleport(() -> site.front(6), 0f);
+            server("Gestalt aus der Naehe", 10, () -> {
+                PlayerMind m = mind();
+                Vec3 there = site.front(9.5);
+                PresenceEntity e = m.presence.appear(me(), m, there, Ctx.dice(me().level().random));
+                onTick = e::keepAlive;
+            });
+            figureAppears("Nahaufnahme");
+            act("hinsehen", ClientSelftest::lookAtFigure);
+            shot("25_nah_" + imitation);
+            act("loslassen", () -> onTick = () -> {});
+            figureGone("Nahaufnahme");
         }
 
         // Am Fenster, nachts von innen
@@ -822,6 +900,7 @@ public final class ClientSelftest {
         });
         stage(45);
         time(6000);
+        act("Helligkeit hoch, damit man auf den Bildern etwas erkennt", () -> MC.options.gamma().set(1.0));
         teleport(() -> cave == null ? site.front(20) : cave, 0f);
         shot("60_hoehle");
         act("Hoehle erkunden", () -> {
@@ -853,16 +932,18 @@ public final class ClientSelftest {
         idle(10);
         shot("61_zimmer_tuer_in_der_hoehle");
         teleport(() -> mind().arcs.room == null ? site.front(20) : Vec3.atBottomCenterOf(mind().arcs.room.above()), 0f);
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 4; i++) {
             int n = i;
             act("umsehen", () -> {
                 if (mind().arcs.room != null) {
-                    MC.player.setYRot(n * 180f + 40f);
-                    MC.player.setXRot(18f);
+                    MC.player.setYRot(n * 90f + 45f);
+                    MC.player.setXRot(20f);
                 }
             });
             shot("62_zimmer_innen_" + (i + 1));
         }
+
+        act("Helligkeit normal", () -> MC.options.gamma().set(0.5));
 
         // Das Nest
         teleport(() -> site.front(30), 0f);
@@ -927,8 +1008,8 @@ public final class ClientSelftest {
         Vec3 out = door.getCenter().subtract(room.getCenter()).multiply(1, 0, 1).normalize();
         BlockPos p = door;
         for (int i = 1; i <= 4; i++) {
-            BlockPos q = BlockPos.containing(door.getCenter().add(out.scale(i)));
-            if (!Spots.standable(server().overworld(), q)) break;
+            BlockPos q = Spots.nearestFloor(server().overworld(), Mth.floor(door.getX() + 0.5 + out.x * i), p.getY(), Mth.floor(door.getZ() + 0.5 + out.z * i));
+            if (q == null || Math.abs(q.getY() - p.getY()) > 1) break;
             p = q;
         }
         return Vec3.atBottomCenterOf(p);
@@ -952,6 +1033,7 @@ public final class ClientSelftest {
             m.nextBeat = 0;
             m.imitation = 40;
             m.tension.restore(0, false);
+            m.log.clear();
             Settings.set(Config.FREQUENCY, 5.0);
             Settings.set(Config.GRACE_MINUTES, 0);
             HorrorDirector.takeWorstMicros();

@@ -23,11 +23,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Vorlage des Schlafzimmers: neun mal fuenf mal neun Bloecke rund um das Bett. Aufgenommen wird nur, was zum Raum
- * gehoert (Luft, Einrichtung, Waende). Wertvolles wird durch das haeufigste Wandmaterial ersetzt.
+ * Vorlage des Schlafzimmers: elf mal fuenf mal elf Bloecke rund um das Bett. Aufgenommen wird nur, was zum Raum
+ * gehoert (Luft, Einrichtung, Waende). Wertvolles wird durch das haeufigste Wandmaterial ersetzt. Ist der Raum
+ * groesser, bekommt er am Rand der Vorlage eine Wand. Dann ist die Kopie eben etwas zu klein.
  */
 public final class RoomTemplate {
-    static final int R = 4;
+    static final int R = 5;
     static final int DOWN = 1;
     static final int UP = 3;
     static final int W = R * 2 + 1;
@@ -40,7 +41,7 @@ public final class RoomTemplate {
     }
 
     private static boolean inside(int dx, int dy, int dz) {
-        return Math.abs(dx) <= R && Math.abs(dz) <= R && dy >= 0 && dy < UP;
+        return Math.abs(dx) < R && Math.abs(dz) < R && dy >= 0 && dy < UP;
     }
 
     private static boolean passable(ServerLevel level, BlockPos p, BlockState s) {
@@ -95,7 +96,7 @@ public final class RoomTemplate {
             BlockState s = level.getBlockState(p);
             BlockState copy;
             if (interior[i]) copy = s.isAir() || !s.is(ModRegistry.COPYABLE) ? Blocks.AIR.defaultBlockState() : s;
-            else if (touches(interior, i)) copy = s.getBlock() instanceof DoorBlock || s.is(ModRegistry.COPYABLE) ? s : wall;
+            else if (touches(interior, i)) copy = !passable(level, p, s) && (s.getBlock() instanceof DoorBlock || s.is(ModRegistry.COPYABLE)) ? s : wall;
             else continue;
             int k = palette.indexOf(copy);
             if (k < 0) {

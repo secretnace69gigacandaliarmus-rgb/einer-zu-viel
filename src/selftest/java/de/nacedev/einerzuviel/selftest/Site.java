@@ -83,7 +83,7 @@ final class Site {
         set(door(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         set(door().above(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
         BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
-        for (int x : new int[]{2, 6}) {
+        for (int x : new int[]{1, 2, 3, 5, 6, 7}) {
             set(at(x, 1, 8), pane.setValue(CrossCollisionBlock.EAST, true).setValue(CrossCollisionBlock.WEST, true));
         }
         set(at(8, 1, 4), pane.setValue(CrossCollisionBlock.NORTH, true).setValue(CrossCollisionBlock.SOUTH, true));

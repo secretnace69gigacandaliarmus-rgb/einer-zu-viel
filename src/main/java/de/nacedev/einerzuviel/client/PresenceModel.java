@@ -35,6 +35,7 @@ final class PresenceModel {
     private final ModelPart blank;
     private final ModelPart hatFace;
     private final ModelPart hatBlank;
+    private final ModelPart neck;
     private final ModelPart body;
     private final ModelPart jacket;
     private final ModelPart rightArm;
@@ -53,6 +54,7 @@ final class PresenceModel {
         blank = head.getChild("blank");
         hatFace = head.getChild("hat_face");
         hatBlank = head.getChild("hat_blank");
+        neck = root.getChild("neck");
         body = root.getChild("body");
         jacket = root.getChild("jacket");
         rightArm = root.getChild("right_arm");
@@ -83,6 +85,8 @@ final class PresenceModel {
         head.addOrReplaceChild("hat_sides", CubeListBuilder.create().texOffs(32, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f, REST), hat);
         head.addOrReplaceChild("hat_face", CubeListBuilder.create().texOffs(32, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f, FRONT), hat);
         head.addOrReplaceChild("hat_blank", CubeListBuilder.create().texOffs(48, 0).addBox(-4f, -8f, -4f, 8f, 8f, 8f, FRONT), hat);
+        // Ein kurzes Stueck Hals, das ein Spielermodell nicht hat. Die Farbe kommt aus der Kinnreihe des Skins.
+        mesh.getRoot().addOrReplaceChild("neck", CubeListBuilder.create().texOffs(7, 11).addBox(-2f, -1.6f, -1.5f, 4f, 2f, 3f), PartPose.ZERO);
         return LayerDefinition.create(mesh, 64, 64);
     }
 
@@ -100,6 +104,7 @@ final class PresenceModel {
         head.xRot = headPitch * Mth.DEG_TO_RAD;
         head.zRot = tilt * Mth.DEG_TO_RAD;
         head.y = -0.9f + 4.2f * crouch;
+        neck.y = 3.4f * crouch;
 
         body.xRot = 0.5f * crouch;
         body.y = 3.2f * crouch;
