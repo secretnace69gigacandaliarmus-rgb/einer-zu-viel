@@ -67,6 +67,7 @@ final class Fake {
     private double speed = 0.2;
     private float lastHealth = 20f;
     private boolean gone;
+    private static int count;
 
     private Fake(ServerPlayer player, EmbeddedChannel channel) {
         this.player = player;
@@ -77,7 +78,8 @@ final class Fake {
         MinecraftServer server = level.getServer();
         server.getPlayerList().setViewDistance(10);
         server.getPlayerList().setSimulationDistance(10);
-        ServerPlayer p = new ServerPlayer(server, level, new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name));
+        // Jedes Mal eine neue Kennung, damit kein alter Spielstand geladen wird.
+        ServerPlayer p = new ServerPlayer(server, level, new GameProfile(UUIDUtil.createOfflinePlayerUUID(name + count++), name));
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         Fake fake = new Fake(p, channel);

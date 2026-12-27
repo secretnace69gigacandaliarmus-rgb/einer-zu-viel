@@ -86,7 +86,8 @@ public final class SoundScenes {
         }
 
         private void playSteps() {
-            if (mind.trail.movingTicks() > 6) {
+            if (mind.trail.stillTicks() == 0) {
+                // Er geht schon weiter. Dann war da nichts.
                 pause();
                 return;
             }

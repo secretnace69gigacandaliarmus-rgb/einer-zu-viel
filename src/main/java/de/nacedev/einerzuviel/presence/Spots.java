@@ -107,10 +107,11 @@ public final class Spots {
                     : standable(level, hiddenPos.above()) ? hiddenPos.above() : null;
             if (feet == null) continue;
             hidden = new Vec3(hidden.x, feet.getY(), hidden.z);
-            double side = dice.chance(0.5f) ? 0.62 : -0.62;
+            // Von schraeg gesehen ist ein Stamm breiter. Die Kopfmitte soll knapp neben seiner Kante liegen.
+            double side = (0.5 * (Math.abs(away.x) + Math.abs(away.z)) + 0.1) * (dice.chance(0.5f) ? 1 : -1);
             Vec3 peek = hidden.add(-away.z * side, 0, away.x * side);
             rays++;
-            if (Sight.clear(level, player.getEyePosition(), peek.add(-away.z * Math.signum(side) * 0.2, 1.5, away.x * Math.signum(side) * 0.2), player)) {
+            if (alive(level, peek) && Sight.clear(level, player.getEyePosition(), peek.add(0, 1.55, 0), player)) {
                 return new Tree(hidden, peek, base.immutable());
             }
         }

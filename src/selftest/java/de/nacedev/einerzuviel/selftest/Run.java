@@ -80,7 +80,7 @@ final class Run {
                     if (level.isPositionEntityTicking(fake.player.blockPosition().offset(x * 16, 0, z * 16))) ready++;
                 }
             }
-            if (age == 300 || age % 6000 == 0) {
+            if (age % 5000 == 0) {
                 EinerZuViel.LOGGER.info("[Selbsttest] {} Ticks: {} von 121 Chunks bereit, Spieler {} in Chunk {}, {}, Quelle: {}", age, ready,
                         fake.player.position(), fake.player.chunkPosition(), fake.player.getLastSectionPos(), level.getChunkSource().gatherStats());
             }
