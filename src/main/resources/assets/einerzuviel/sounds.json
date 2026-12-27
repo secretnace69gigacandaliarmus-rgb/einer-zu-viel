@@ -1,0 +1,171 @@
+{
+  "fluestern": {
+    "subtitle": "subtitles.einerzuviel.fluestern",
+    "sounds": [
+      {
+        "name": "einerzuviel:fluestern1",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "einerzuviel:fluestern2",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "einerzuviel:fluestern3",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "einerzuviel:fluestern4",
+        "attenuation_distance": 20
+      },
+      {
+        "name": "einerzuviel:fluestern5",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "stimme": {
+    "subtitle": "subtitles.einerzuviel.stimme",
+    "sounds": [
+      {
+        "name": "einerzuviel:stimme1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "einerzuviel:stimme2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "einerzuviel:stimme3",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "einerzuviel:stimme4",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "atem": {
+    "subtitle": "subtitles.einerzuviel.atem",
+    "sounds": [
+      {
+        "name": "einerzuviel:atem1",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "einerzuviel:atem2",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "einerzuviel:atem3",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "einerzuviel:atem4",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "klopfen": {
+    "subtitle": "subtitles.einerzuviel.klopfen",
+    "sounds": [
+      {
+        "name": "einerzuviel:klopfen1",
+        "attenuation_distance": 26
+      },
+      {
+        "name": "einerzuviel:klopfen2",
+        "attenuation_distance": 26
+      },
+      {
+        "name": "einerzuviel:klopfen3",
+        "attenuation_distance": 26
+      },
+      {
+        "name": "einerzuviel:klopfen4",
+        "attenuation_distance": 26
+      }
+    ]
+  },
+  "kratzen": {
+    "subtitle": "subtitles.einerzuviel.kratzen",
+    "sounds": [
+      {
+        "name": "einerzuviel:kratzen1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "einerzuviel:kratzen2",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "einerzuviel:kratzen3",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "einerzuviel:kratzen4",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "knarren": {
+    "subtitle": "subtitles.einerzuviel.knarren",
+    "sounds": [
+      {
+        "name": "einerzuviel:knarren1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "einerzuviel:knarren2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "einerzuviel:knarren3",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "einerzuviel:knarren4",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "rascheln": {
+    "subtitle": "subtitles.einerzuviel.rascheln",
+    "sounds": [
+      {
+        "name": "einerzuviel:rascheln1",
+        "attenuation_distance": 44
+      },
+      {
+        "name": "einerzuviel:rascheln2",
+        "attenuation_distance": 44
+      },
+      {
+        "name": "einerzuviel:rascheln3",
+        "attenuation_distance": 44
+      },
+      {
+        "name": "einerzuviel:rascheln4",
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "druck": {
+    "subtitle": "subtitles.einerzuviel.druck",
+    "sounds": [
+      {
+        "name": "einerzuviel:druck1",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "aussetzer": {
+    "subtitle": "subtitles.einerzuviel.aussetzer",
+    "sounds": [
+      {
+        "name": "einerzuviel:aussetzer1",
+        "attenuation_distance": 16
+      }
+    ]
+  }
+}

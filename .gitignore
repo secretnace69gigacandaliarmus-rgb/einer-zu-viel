@@ -1,0 +1,11 @@
+/build/
+/run/
+/run-data/
+/.gradle/
+/out/
+*.iml
+.idea/
+/bin/
+/mcmodsrepo/
+/run-gametest/
+/run-selftest/
