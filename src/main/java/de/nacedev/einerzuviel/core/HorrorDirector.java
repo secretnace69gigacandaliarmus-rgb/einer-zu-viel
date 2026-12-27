@@ -179,6 +179,7 @@ public final class HorrorDirector {
             // Absichtlich nichts. Wer immer etwas erwartet, soll auch enttaeuscht werden.
             mind.note("(nichts)", c.time());
             schedule(c);
+            if (mind.presence.state() == PresenceState.RESTS) mind.nextBeat = c.time() + (mind.nextBeat - c.time()) / 2;
             return;
         }
         dropStale(mind);

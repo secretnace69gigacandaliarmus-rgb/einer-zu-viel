@@ -71,7 +71,7 @@ public final class SoundScenes {
                 return;
             }
             if (mind.trail.movingTicks() > 0) walked++;
-            if (walked > 90 && mind.trail.stillTicks() == 4 && !now().danger() && !mind.busy()) {
+            if (walked > 90 && mind.trail.stillTicks() == 4 && calm()) {
                 // Je besser es dich kennt, desto weniger Schritte sind es zu viel.
                 left = switch (mind.stage()) {
                     case 1 -> dice.between(2, 3);
@@ -239,7 +239,7 @@ public final class SoundScenes {
             if (due < 0 || age < due) return;
             Vec3 center = Vec3.atCenterOf(pos);
             double d = center.distanceTo(player.position());
-            if (d < 5 || d > 28 || Sight.sees(player, center, 60) || mind.busy() || now().danger()) {
+            if (d < 5 || d > 28 || Sight.sees(player, center, 60) || !calm()) {
                 if (age > due + 500) due = -1;
                 return;
             }
@@ -588,7 +588,7 @@ public final class SoundScenes {
         protected void tick() {
             if (!active) {
                 if (age > 4800) finish();
-                else if (mind.trail.stillTicks() >= 240 && now().dark() && now().alone() && !now().danger() && !mind.busy() && !player.isSleeping()) {
+                else if (mind.trail.stillTicks() >= 240 && now().dark() && now().alone() && calm() && !player.isSleeping()) {
                     active = true;
                     next = age;
                     trigger();

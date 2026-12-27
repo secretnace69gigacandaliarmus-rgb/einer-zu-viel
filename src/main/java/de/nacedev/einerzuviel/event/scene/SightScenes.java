@@ -439,7 +439,7 @@ public final class SightScenes {
         }
 
         private void strike() {
-            if (shown >= 0 || age < 100 || mind.busy() || now().danger() || !now().dark() && !now().night()) return;
+            if (shown >= 0 || age < 100 || !calm() || !now().dark() && !now().night()) return;
             float yaw = (player.getYRot() + dice.between(-14f, 14f)) * Mth.DEG_TO_RAD;
             Vec3 dir = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
             for (double d = 2.4; d <= 3.4; d += 0.5) {

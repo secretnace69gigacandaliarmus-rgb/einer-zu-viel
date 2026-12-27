@@ -44,6 +44,7 @@ import static de.nacedev.einerzuviel.selftest.EventTests.need;
 @GameTestHolder(EinerZuViel.MODID)
 @PrefixGameTestTemplate(false)
 public class SystemTests {
+    private static final List<? extends String> NETHER = List.of("minecraft:the_nether");
 
     // ------------------------------------------------------------------ Mehrspieler
 
@@ -96,8 +97,8 @@ public class SystemTests {
                 .until("bricht ab", 45, () -> !r.running("stille")).idle(2)
                 .check("Stille ist aus, man hoert den Zombie", () -> r.fake.last(Effect.SILENCE).ticks() == 0)
                 .then(() -> {
-                    Config.GRACE_MINUTES.set(0);
-                    Config.FREQUENCY.set(5.0);
+                    Settings.set(Config.GRACE_MINUTES, 0);
+                    Settings.set(Config.FREQUENCY, 5.0);
                     r.mind.pausedUntil = 0;
                     r.mind.nextBeat = 0;
                 }).idle(2400).check("waehrenddessen passiert nichts", () -> r.mind.log.size() == 1)
@@ -122,14 +123,14 @@ public class SystemTests {
         r.join(r.site.front(60), 0f, 3).launch("stille").idle(3).then(() -> command(r, 0, "einerzuviel ich aus")).idle(2)
                 .check("abgemeldet", () -> r.mind.optedOut && r.mind.scenes.isEmpty())
                 .then(() -> {
-                    Config.ALLOW_OPT_OUT.set(false);
+                    Settings.set(Config.ALLOW_OPT_OUT, false);
                     command(r, 0, "einerzuviel ich an");
                     command(r, 0, "einerzuviel ich aus");
                 }).idle(2).check("Abmelden kann der Server verbieten", () -> !r.mind.optedOut)
-                .launch("stille").idle(3).then(() -> Config.DIMENSIONS.set(List.of("minecraft:the_nether"))).idle(2)
+                .launch("stille").idle(3).then(() -> Settings.set(Config.DIMENSIONS, NETHER)).idle(2)
                 .check("nur in erlaubten Dimensionen", () -> r.mind.scenes.isEmpty())
-                .then(() -> Config.DIMENSIONS.set(List.of("minecraft:overworld"))).launch("stille").idle(3)
-                .then(() -> Config.ENABLED.set(false)).idle(2).check("Hauptschalter", () -> r.mind.scenes.isEmpty()).go();
+                .then(() -> Settings.reset(Config.DIMENSIONS)).launch("stille").idle(3)
+                .then(() -> Settings.set(Config.ENABLED, false)).idle(2).check("Hauptschalter", () -> r.mind.scenes.isEmpty()).go();
     }
 
     // ------------------------------------------------------------------ Einstellungen
@@ -144,30 +145,30 @@ public class SystemTests {
             r.mind.arcs.torchPlaced(r.site.at(4, 0, 4));
             r.mind.lost.add(new ItemStack(Items.IRON_SWORD));
             String[] small = {"tuer", "truhe", "verrueckt", "fackel", "blumen", "kuerbis", "mitbringsel"};
-            Config.CHANGE_WORLD.set(false);
+            Settings.set(Config.CHANGE_WORLD, false);
             for (String id : small) need("world_locked".equals(r.start(id)), id + " beachtet weltVeraendern nicht");
             need("no_building".equals(r.start("zimmer")) && "no_building".equals(r.start("nest")), "Bauwerke beachten weltVeraendern nicht");
-            Config.CHANGE_WORLD.set(true);
+            Settings.set(Config.CHANGE_WORLD, true);
             GameRules.BooleanValue rule = r.level.getGameRules().getRule(GameRules.RULE_MOBGRIEFING);
             rule.set(false, r.level.getServer());
             for (String id : small) need("world_locked".equals(r.start(id)), id + " beachtet mobGriefing nicht");
             rule.set(true, r.level.getServer());
-            Config.CHANGE_CONTAINERS.set(false);
+            Settings.set(Config.CHANGE_CONTAINERS, false);
             need("chests_locked".equals(r.start("truhe")), "truhenUmraeumen wirkt nicht");
-            Config.CHANGE_CONTAINERS.set(true);
-            Config.BUILD_STRUCTURES.set(false);
+            Settings.set(Config.CHANGE_CONTAINERS, true);
+            Settings.set(Config.BUILD_STRUCTURES, false);
             need("no_building".equals(r.start("zimmer")) && "no_building".equals(r.start("nest")), "bauwerke wirkt nicht");
-            Config.BUILD_STRUCTURES.set(true);
+            Settings.set(Config.BUILD_STRUCTURES, true);
             r.mind.stopScenes();
         }).then(() -> {
             float before = r.mind.imitation;
-            Config.PROGRESS.set(0.0);
+            Settings.set(Config.PROGRESS, 0.0);
             r.mind.learn(5f);
             need(r.mind.imitation == before, "fortschritt = 0 wirkt nicht");
-            Config.PROGRESS.set(2.0);
+            Settings.set(Config.PROGRESS, 2.0);
             r.mind.learn(1f);
             need(Math.abs(r.mind.imitation - before - 2f) < 0.01f, "fortschritt = 2 wirkt nicht");
-            Config.PROGRESS.set(1.0);
+            Settings.set(Config.PROGRESS, 1.0);
         }).go();
     }
 
@@ -189,7 +190,7 @@ public class SystemTests {
                 }).idle(1500).check("im Kreativmodus passiert nichts", () -> r.mind.log.isEmpty())
                 .then(() -> {
                     r.fake.player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-                    Config.ONLY_AT_NIGHT.set(true);
+                    Settings.set(Config.ONLY_AT_NIGHT, true);
                     r.level.setDayTime(1000);
                     r.mind.nextBeat = 0;
                 }).idle(4000).check("tagsueber passiert nichts, wenn nurNachts an ist", () -> r.mind.log.isEmpty())
@@ -322,8 +323,8 @@ public class SystemTests {
                 m.imitation = Progress.stageStart(1 + i % 4) + 3;
                 m.nextBeat = 0;
             }
-            Config.FREQUENCY.set(5.0);
-            Config.GRACE_MINUTES.set(0);
+            Settings.set(Config.FREQUENCY, 5.0);
+            Settings.set(Config.GRACE_MINUTES, 0);
             HorrorDirector.takeWorstMicros();
         }).each(() -> {
             int t = (int) (r.level.getGameTime() % 200);
@@ -359,9 +360,9 @@ public class SystemTests {
         r.join(r.site.front(20), 0f, 1).then(() -> {
             life.build();
             r.mind.pausedUntil = 0;
-            Config.GRACE_MINUTES.set(0);
-            Config.FREQUENCY.set(frequency);
-            Config.PROGRESS.set(0.0);
+            Settings.set(Config.GRACE_MINUTES, 0);
+            Settings.set(Config.FREQUENCY, frequency);
+            Settings.set(Config.PROGRESS, 0.0);
         });
         for (int stage = 1; stage <= 4; stage++) {
             int s = stage;

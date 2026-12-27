@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -143,6 +144,7 @@ final class Run {
 
     String start(String id) {
         mind.snapshot = Snapshot.probe(fake.player, mind);
+        mind.lastHappened = -100000;
         long before = System.nanoTime();
         String reason = HorrorDirector.launch(Ctx.of(fake.player, mind), Events.byId(id));
         EinerZuViel.LOGGER.info("[Selbsttest] Start von {} dauerte {} ms", id, String.format("%.2f", (System.nanoTime() - before) / 1.0e6));
@@ -255,20 +257,11 @@ final class Run {
     /** Setzt alle Einstellungen nach einem Test zurueck. */
     static final class Defaults {
         static void restore() {
-            Config.ENABLED.set(true);
-            Config.FREQUENCY.set(1.0);
-            Config.PROGRESS.set(1.0);
-            Config.GRACE_MINUTES.set(15);
-            Config.ONLY_AT_NIGHT.set(false);
-            Config.IN_CREATIVE.set(false);
-            Config.DIMENSIONS.set(List.of("minecraft:overworld"));
-            Config.DISABLED_EVENTS.set(List.of());
-            Config.ALLOW_OPT_OUT.set(true);
-            Config.CHANGE_WORLD.set(true);
-            Config.CHANGE_CONTAINERS.set(true);
-            Config.BUILD_STRUCTURES.set(true);
-            Config.BLACKOUTS.set(true);
-            Config.BLACKOUT_SKIPS_TIME.set(true);
+            for (ForgeConfigSpec.ConfigValue<?> v : List.of(Config.ENABLED, Config.FREQUENCY, Config.PROGRESS, Config.GRACE_MINUTES,
+                    Config.ONLY_AT_NIGHT, Config.IN_CREATIVE, Config.DIMENSIONS, Config.DISABLED_EVENTS, Config.ALLOW_OPT_OUT,
+                    Config.CHANGE_WORLD, Config.CHANGE_CONTAINERS, Config.BUILD_STRUCTURES, Config.BLACKOUTS, Config.BLACKOUT_SKIPS_TIME)) {
+                Settings.reset(v);
+            }
         }
     }
 }

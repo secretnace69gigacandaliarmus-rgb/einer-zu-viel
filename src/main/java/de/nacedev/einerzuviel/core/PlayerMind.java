@@ -65,6 +65,8 @@ public final class PlayerMind {
     public final List<LogEntry> log = new ArrayList<>();
     public Snapshot snapshot = Snapshot.EMPTY;
     public long lastRoutine = -100000;
+    /** Wann zuletzt wirklich etwas passiert ist. */
+    public long lastHappened = -100000;
     /** Bis dahin ist der Spieler unverwundbar (Aussetzer). */
     public long protectedUntil;
 
@@ -114,6 +116,7 @@ public final class PlayerMind {
 
     /** Ein Ereignis ist wirklich eingetreten (nicht nur vorgemerkt). */
     public void remember(HorrorEvent event, long now) {
+        lastHappened = now;
         Seen s = seen(event.id());
         s.last = now;
         s.uses++;
@@ -127,6 +130,14 @@ public final class PlayerMind {
     public void note(String what, long now) {
         log.add(new LogEntry(now, what));
         if (log.size() > 30) log.remove(0);
+    }
+
+    /**
+     * Darf ein vorgemerktes Ereignis jetzt zuschlagen? Nicht, waehrend etwas anderes laeuft, und nicht direkt
+     * danach. Zwei Ereignisse innerhalb von Sekunden wuerden wie ein Drehbuch wirken.
+     */
+    public boolean calm(long now) {
+        return !busy() && now - lastHappened >= 600;
     }
 
     /** Laeuft gerade eine Szene, die nicht nur auf ihren Ausloeser wartet? */

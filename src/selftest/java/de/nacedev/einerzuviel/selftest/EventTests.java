@@ -853,7 +853,7 @@ public class EventTests {
     @GameTest(template = EMPTY, batch = "kommt7", timeoutTicks = LONG)
     public static void aussetzerAbgeschaltet(GameTestHelper h) {
         Run r = chase(h, "Aussetzer abgeschaltet");
-        r.then(() -> Config.BLACKOUTS.set(false)).launch("kommt").ends("kommt", 1100)
+        r.then(() -> Settings.set(Config.BLACKOUTS, false)).launch("kommt").ends("kommt", 1100)
                 .check("kein Aussetzer", () -> !r.happened("aussetzer")).go();
     }
 

@@ -169,6 +169,7 @@ public final class EzvCommand {
         PlayerMind m = mind(p);
         m.snapshot = Snapshot.probe(p, m);
         HorrorDirector.quiet(p, m);
+        m.lastHappened = -100000;
         String problem = HorrorDirector.launch(Ctx.of(p, m), e);
         if (problem != null) {
             c.getSource().sendFailure(tr("event.failed", title(e.id()), Component.translatable("reason.einerzuviel." + problem)));

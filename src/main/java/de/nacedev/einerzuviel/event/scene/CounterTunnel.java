@@ -62,7 +62,7 @@ public final class CounterTunnel extends Scene {
     protected void tick() {
         if (!active) {
             if (age > 9600) finish();
-            else if (mined >= 5 && age == lastMined + 1 && !mind.busy() && !now().danger() && pickSide()) {
+            else if (mined >= 5 && age == lastMined + 1 && calm() && pickSide()) {
                 active = true;
                 activeSince = age;
                 trigger();

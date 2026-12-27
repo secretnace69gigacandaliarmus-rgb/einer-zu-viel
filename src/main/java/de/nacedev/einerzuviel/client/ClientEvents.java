@@ -28,8 +28,10 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        SettingsScreen.writeNext();
         Minecraft mc = Minecraft.getInstance();
-        if (event.phase != TickEvent.Phase.END || mc.level == null || mc.isPaused()) return;
+        if (mc.level == null || mc.isPaused()) return;
         ClientEffects.tick(mc);
         ClientSounds.tick(mc);
     }

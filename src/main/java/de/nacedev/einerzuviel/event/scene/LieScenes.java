@@ -129,7 +129,7 @@ public final class LieScenes {
                     finish();
                     return;
                 }
-                if (map == null || mind.busy() || now().danger() || !onMap(map, player.position())) return;
+                if (map == null || !calm() || !onMap(map, player.position())) return;
                 Vec3 there = mind.presence.position();
                 if (there == null || !onMap(map, there) || there.distanceTo(player.position()) < 12 * (1 << map.scale)) {
                     float a = dice.between(0f, 6.283f);
@@ -200,7 +200,7 @@ public final class LieScenes {
         protected void tick() {
             if (until < 0) {
                 if (age > 12000) finish();
-                else if (holdsCompass(player) && !mind.busy() && !now().danger() && mind.presence.position() != null) {
+                else if (holdsCompass(player) && calm() && mind.presence.position() != null) {
                     until = age + dice.between(200, 400);
                     trigger();
                 }

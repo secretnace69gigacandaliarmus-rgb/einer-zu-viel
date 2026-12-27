@@ -12,8 +12,10 @@ import net.minecraft.world.item.CompassItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
@@ -36,6 +38,8 @@ public final class ClientSetup {
     /** Der Kompass verhaelt sich wie immer, ausser die Nadel soll gerade woanders hinzeigen. */
     @SubscribeEvent
     public static void onSetup(FMLClientSetupEvent event) {
+        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, last) -> new SettingsScreen(last)));
         event.enqueueWork(() -> ItemProperties.register(Items.COMPASS, new ResourceLocation("angle"),
                 new CompassItemPropertyFunction((level, stack, entity) -> {
                     if (CompassItem.isLodestoneCompass(stack)) return CompassItem.getLodestonePosition(stack.getOrCreateTag());

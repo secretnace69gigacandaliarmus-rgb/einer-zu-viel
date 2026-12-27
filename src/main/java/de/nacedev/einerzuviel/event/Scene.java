@@ -121,6 +121,11 @@ public abstract class Scene {
         return mind.snapshot;
     }
 
+    /** Guter Moment fuer ein vorgemerktes Ereignis: keine Gefahr, nichts anderes laeuft oder lief gerade eben. */
+    protected final boolean calm() {
+        return !mind.snapshot.danger() && mind.calm(level.getGameTime());
+    }
+
     protected final void trigger() {
         if (triggered) return;
         triggered = true;

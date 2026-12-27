@@ -228,7 +228,8 @@ final class Life {
             if (e.event().equals(lastEvent)) repeats++;
             lastEvent = e.event();
             if (lastAt >= 0) {
-                shortest = Math.min(shortest, e.time() - lastAt);
+                // Der Aussetzer ist die Folge von "Es kommt naeher" und darf direkt folgen.
+                if (!e.event().equals("aussetzer")) shortest = Math.min(shortest, e.time() - lastAt);
                 longest = Math.max(longest, e.time() - lastAt);
             }
             lastAt = e.time();
@@ -245,7 +246,7 @@ final class Life {
         EinerZuViel.LOGGER.info("[Selbsttest] Alltag gesamt: {} Ereignisse, {} verschiedene, {} direkt wiederholt, Abstand {} bis {} s, Verteilung {}",
                 all, total.size(), repeats, shortest / 20, longest / 20, total);
         EventTests.need(HorrorDirector.errors() == 0, "Szenen sind abgestuerzt");
-        EventTests.need(all >= (frequency > 2 ? 40 : 10), "zu wenige Ereignisse: " + all);
+        EventTests.need(all >= (frequency > 2 ? 25 : 12), "zu wenige Ereignisse: " + all);
         EventTests.need(repeats <= Math.max(1, all / 25), "zu viele direkte Wiederholungen: " + repeats);
         EventTests.need(EventTests.contents(r).equals(chest), "Truheninhalt veraendert: " + EventTests.contents(r));
         EventTests.need(EventTests.figure(r) == null, "Gestalt uebrig");
