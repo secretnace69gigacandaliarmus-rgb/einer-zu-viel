@@ -152,7 +152,7 @@ final class Life {
     private void outside() {
         for (int i = between(3, 8); i > 0; i--) {
             act(() -> r.fake.player.getInventory().selected = random.nextInt(4));
-            walk(site.front(between(14, 60)).add(between(-26, 26), 0, 0));
+            walk(site.front(between(8, 28)).add(between(-26, 26), 0, 0));
             pause(between(5, 160));
             if (random.nextInt(4) == 0) act(() -> r.fake.look(r.fake.player.getYRot() + 150));
         }
@@ -166,6 +166,8 @@ final class Life {
     }
 
     private void underground() {
+        // Erst auf die Mittellinie, dann zwischen den Baeumen durch
+        walk(site.front(20));
         walk(cave.spot(0.5, 0, -30));
         act(() -> r.fake.player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
         for (int i = between(3, 6); i > 0; i--) {
@@ -179,6 +181,7 @@ final class Life {
             pause(between(20, 330));
         }
         walk(cave.spot(0.5, 0, -30));
+        walk(site.front(20));
         // Der Berg waechst nach, sonst ist er irgendwann leer.
         act(() -> {
             for (BlockPos p : BlockPos.betweenClosed(cave.at(-2, 1, -26), cave.at(2, 1, 14))) {

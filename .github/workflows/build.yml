@@ -46,4 +46,5 @@ jobs:
         run: |
           chmod +x gradlew
           mkdir -p run-gametest && cp tools/testwelt.properties run-gametest/server.properties
+          mkdir -p run-gametest/config && echo 'disableConfigWatcher = true' > run-gametest/config/fml.toml
           ./gradlew runGameTestServer --no-daemon -Pnur="${NUR}"

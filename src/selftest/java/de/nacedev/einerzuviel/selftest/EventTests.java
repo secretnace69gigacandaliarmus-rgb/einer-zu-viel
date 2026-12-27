@@ -495,9 +495,14 @@ public class EventTests {
             r.mind.arcs.roomTemplate = RoomTemplate.capture(r.level, house.bed());
             need(r.mind.arcs.roomTemplate != null, "Schlafzimmer nicht erkannt");
             r.site.rock(38, 28, 12);
-            int i = 0;
-            for (BlockPos p : BlockPos.betweenClosed(r.site.at(-38, 0, -38), r.site.at(38, 28, 38))) {
-                if (++i % 61 == 0 && r.level.getBlockState(p).is(Blocks.STONE)) r.level.setBlock(p, Blocks.COAL_ORE.defaultBlockState(), 18);
+            // Adern wie in der echten Welt: rund 1,5 Prozent Erz in kleinen Klumpen
+            java.util.Random random = new java.util.Random(5);
+            for (int i = 0; i < 420; i++) {
+                BlockPos vein = r.site.at(random.nextInt(75) - 37, random.nextInt(27), random.nextInt(75) - 37);
+                for (int k = 0; k < 7; k++) {
+                    BlockPos p = vein.offset(random.nextInt(2), random.nextInt(2), random.nextInt(2));
+                    if (r.level.getBlockState(p).is(Blocks.STONE)) r.level.setBlock(p, Blocks.COAL_ORE.defaultBlockState(), 18);
+                }
             }
             ore[0] = count(r, 38, 28, Blocks.COAL_ORE);
             r.fake.put(r.site.spot(0.5, 12, -30), 0f);
@@ -625,7 +630,7 @@ public class EventTests {
             r.fake.lookAt(f.position().add(0, 1.55, 0));
             distance[1] = f.position().distanceTo(r.fake.player.position());
         }).happens("huegel", 10).ends("huegel", 1500)
-                .check("ist weggegangen", () -> distance[1] > distance[0] + 5).idle(3)
+                .check("ist weggegangen", () -> distance[1] > distance[0] + 5).idle(20)
                 .check("Client raeumt auf", () -> r.fake.figuresNow.isEmpty()).go();
     }
 

@@ -196,6 +196,9 @@ final class Run {
             if (fake != null) fake.tick();
             others.forEach(Fake::tick);
             each.run();
+            if (fake != null && fake.damageTaken > 0 && !mayHurt) {
+                throw new IllegalStateException("Der Spieler hat Schaden genommen bei " + fake.player.position());
+            }
             while (index < steps.size()) {
                 Step s = steps.get(index);
                 age++;
@@ -210,7 +213,7 @@ final class Run {
             }
             finish();
         } catch (Throwable t) {
-            failure = name + ": " + (t instanceof IllegalStateException ? t.getMessage() : t.toString());
+            failure = name + ": " + (t instanceof IllegalStateException ? t.getMessage() : t.toString()) + state();
             EinerZuViel.LOGGER.error("[Selbsttest] {} FEHLER: {}", name, failure, t);
             cleanup();
             return true;
@@ -218,6 +221,14 @@ final class Run {
         EinerZuViel.LOGGER.info("[Selbsttest] {} bestanden", name);
         cleanup();
         return true;
+    }
+
+    private String state() {
+        if (mind == null || fake == null) return "";
+        return " [Phase " + mind.stage() + ", Wesen " + mind.presence.state() + " bei " + mind.presence.position() + ", Szenen "
+                + mind.scenes.stream().map(s -> s.event().id()).toList() + ", Anspannung " + mind.tension.value()
+                + ", naechste Gelegenheit in " + (mind.nextBeat - level.getGameTime()) + ", Leben " + fake.player.getHealth()
+                + ", Tageszeit " + level.getDayTime() % 24000 + ", " + mind.snapshot + "]";
     }
 
     /** Gilt fuer jeden Test: nichts bleibt zurueck, kein Schaden. */

@@ -117,6 +117,7 @@ final class Site {
     /** Ein paar Eichen in einem Bogen vor einem Punkt. */
     void trees(Vec3 around, double distance) {
         for (int i = -4; i <= 4; i++) {
+            if (i == 0) continue; // Weg in der Mitte frei lassen
             double a = Math.toRadians(i * 13);
             BlockPos foot = BlockPos.containing(around.x + Math.sin(a) * distance, base.getY(), around.z + Math.cos(a) * distance);
             fill(foot.offset(-2, 4, -2), foot.offset(2, 5, 2), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
