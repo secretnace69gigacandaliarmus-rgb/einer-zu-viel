@@ -1,0 +1,20 @@
+OK      Normale Survival-Welt, Mod ist aktiv
+INFO    Wald (309.5, 64.0, -323.5), Haus BlockPos{x=181, y=68, z=-292}, Hoehle (172.5, 29.0, -293.5), Aussicht (-341.5, 72.0, 536.5)
+OK      Welt ist im Netzwerk offen
+OK      Zwei echte Spieler sind in derselben Welt
+OK      Der Gast faengt mit eigenem, leerem Gedaechtnis an
+OK      Der Gastgeber steht daneben und sieht nichts
+OK      Der Gast steht daneben und sieht nichts
+OK      Jeder sieht nur seine eigene
+OK      Ohne Rechte kann der Gast keine Ereignisse starten
+OK      Beim Gastgeber geht es weiter
+OK      Beim Gastgeber bleibt es hell
+OK      Zu zweit springt die Zeit nicht
+OK      Der Gastgeber hoert keinen Klang der Mod
+OK      Seine Szene und seine Gestalt sind aufgeraeumt
+OK      Das Wesen erinnert sich an ihn
+INFO    Alltag zu zweit (5 min, zehnfache Haeufigkeit): Gastgeber {augenwinkel=1, ruf=1, stille=1}, Gast {}
+INFO    Bilder pro Sekunde 15.5, Server 18.67 ms pro Tick, davon Regie 25 us
+OK      Bei beiden arbeitet die Regie, jede fuer sich
+OK      Niemand hat die Gestalt des anderen gesehen
+OK      Keine Szene ist abgestuerzt
