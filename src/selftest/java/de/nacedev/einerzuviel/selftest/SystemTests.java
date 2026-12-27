@@ -203,6 +203,34 @@ public class SystemTests {
                 }).idle(3).go();
     }
 
+    @GameTest(template = EMPTY, batch = "auswahl", timeoutTicks = LONG)
+    public static void auswahl(GameTestHelper h) {
+        Run r = new Run(h, "Einzelne Ereignisse abschalten, Kreativmodus erlauben");
+        Runnable push = () -> {
+            if (r.level.getGameTime() % 40 != 0) return;
+            // Ein Ort, an dem draussen alles Moegliche in Frage kaeme
+            r.mind.presence.force(PresenceState.FAR, r.site.front(150));
+            r.mind.tension.restore(0, false);
+            r.mind.nextBeat = 0;
+        };
+        r.join(r.site.front(60), 0f, 4).then(() -> {
+            List<String> off = new ArrayList<>(Events.ids());
+            off.remove("stille");
+            Settings.set(Config.DISABLED_EVENTS, off);
+            Settings.set(Config.IN_CREATIVE, true);
+            r.fake.player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            r.level.setDayTime(18000);
+            r.mind.pausedUntil = 0;
+        }).each(push).until("im Kreativmodus laeuft die Regie, wenn man es erlaubt", 6000, () -> r.happened("stille"))
+                .idle(3000).check("von allen Ereignissen kam nur das eine erlaubte", () -> r.mind.scenes.stream().allMatch(s -> s.event().id().equals("stille"))
+                        && r.mind.log.stream().allMatch(e -> e.event().equals("stille") || Events.byId(e.event()) == null))
+                .each(() -> {}).then(() -> {
+                    r.mind.pausedUntil = Long.MAX_VALUE / 2;
+                    r.mind.stopScenes();
+                    r.fake.player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                }).idle(3).go();
+    }
+
     // ------------------------------------------------------------------ Befehle
 
     private static int command(Run r, int permission, String line) {

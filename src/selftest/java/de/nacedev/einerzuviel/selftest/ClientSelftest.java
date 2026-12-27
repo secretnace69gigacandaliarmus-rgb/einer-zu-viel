@@ -1,5 +1,6 @@
 package de.nacedev.einerzuviel.selftest;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.datafixers.util.Pair;
 import de.nacedev.einerzuviel.EinerZuViel;
 import de.nacedev.einerzuviel.client.ClientEffects;
@@ -29,6 +30,7 @@ import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
+import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -70,6 +72,7 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -375,6 +378,7 @@ public final class ClientSelftest {
         lies();
         perception();
         soundSystem();
+        clientSettings();
         underground();
         everydayLife();
     }
@@ -403,13 +407,22 @@ public final class ClientSelftest {
         });
         idle(12);
         check("Schalter im Menue wirkt", () -> Config.FOG.get() != before[0]);
+        check("und steht in der Datei", () -> clientFile().contains("nebel = " + !before[0]));
         act("zurueck", () -> {
             MC.screen.mouseClicked(MC.screen.width / 2 + 80, 32 + 4 + 25 + 10, 0);
         });
         idle(12);
-        check("Schalter wieder zurueck", () -> Config.FOG.get() == before[0]);
+        check("Schalter wieder zurueck", () -> Config.FOG.get() == before[0] && clientFile().contains("nebel = " + before[0]));
         act("Einstellungen schliessen", () -> MC.screen.onClose());
         idle(5);
+    }
+
+    private static String clientFile() {
+        try {
+            return Files.readString(Path.of("config/einerzuviel-client.toml"));
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     static void createWorld() {
@@ -690,6 +703,7 @@ public final class ClientSelftest {
             figureAppears("Nahaufnahme");
             act("hinsehen", ClientSelftest::lookAtFigure);
             shot("25_nah_" + imitation);
+            if (imitation == 95) ownSkinSetting();
             act("loslassen", () -> onTick = () -> {});
             figureGone("Nahaufnahme");
         }
@@ -735,6 +749,36 @@ public final class ClientSelftest {
         figureGone("schreck");
         act("Bildwache aus", () -> onFrame = () -> {});
         check("Schreck war zu sehen", () -> seen[0] > 0);
+    }
+
+    private static void ownSkinSetting() {
+        double[] light = {0, 0};
+        act("Helligkeit mit eigenem Skin", () -> {
+            light[0] = brightness();
+            Settings.set(Config.SHOW_OWN_SKIN, false);
+        });
+        shot("26_ohne_eigenen_skin");
+        act("Helligkeit ohne eigenen Skin", () -> {
+            light[1] = brightness();
+            Settings.reset(Config.SHOW_OWN_SKIN);
+            result(light[1] < light[0] * 0.5, String.format("Einstellung eigenerSkin wirkt: Helligkeit %.2f mit, %.2f ohne", light[0], light[1]));
+        });
+    }
+
+    /** Mittlere Helligkeit knapp ueber der Bildmitte, von 0 bis 1. */
+    private static double brightness() {
+        try (NativeImage image = Screenshot.takeScreenshot(MC.getMainRenderTarget())) {
+            double sum = 0;
+            int n = 0;
+            for (int x = image.getWidth() / 2 - 24; x <= image.getWidth() / 2 + 24; x += 4) {
+                for (int y = image.getHeight() / 2 - 60; y <= image.getHeight() / 2 - 16; y += 4) {
+                    int c = image.getPixelRGBA(x, y);
+                    sum += (c & 255) + (c >> 8 & 255) + (c >> 16 & 255);
+                    n++;
+                }
+            }
+            return sum / n / 765;
+        }
     }
 
     // ------------------------------------------------------------------ Karte, Kompass, Bett
@@ -837,6 +881,17 @@ public final class ClientSelftest {
         check("Es ist Zeit vergangen", () -> MC.level.getDayTime() - clock[0] >= 600);
         act("Strecke", () -> note("Aussetzer hat " + Math.round(MC.player.position().distanceTo(at[0])) + " Bloecke versetzt"));
         shot("53_nach_dem_aussetzer");
+
+        act("Aussetzer ohne Zeitsprung", () -> {
+            Settings.set(Config.BLACKOUT_SKIPS_TIME, false);
+            clock[0] = MC.level.getDayTime();
+        });
+        event("aussetzer", 1);
+        idle(30);
+        ends("aussetzer", 20);
+        idle(25);
+        check("Einstellung aussetzerKostetZeit wirkt", () -> MC.level.getDayTime() == clock[0]);
+        act("zurueck", () -> Settings.reset(Config.BLACKOUT_SKIPS_TIME));
     }
 
     // ------------------------------------------------------------------ Ton
@@ -931,6 +986,55 @@ public final class ClientSelftest {
         idle(1);
         check("Tonsystem merkt, dass es lauter geworden ist", () -> ClientSounds.noise() > quiet[0] + 0.2f);
         act("Ton-Info", () -> note("Tonsystem: " + MC.getSoundManager().getDebugString()));
+    }
+
+    // ------------------------------------------------------------------ Einstellungen jedes Spielers
+
+    private static float farPlane;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onFog(ViewportEvent.RenderFog event) {
+        if (ON && event.getMode() == FogRenderer.FogMode.FOG_TERRAIN) farPlane = event.getFarPlaneDistance();
+    }
+
+    private static void clientSettings() {
+        float[] far = {0, 0};
+        act("Sichtweite ohne Nebel", () -> {
+            far[0] = farPlane;
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.FOG, 900, 0.3f, Vec3.ZERO));
+        });
+        step("Nebel wird dichter", 60, () -> ClientEffects.fog() < 0.5f);
+        act("Nebel in den Einstellungen abschalten", () -> {
+            far[1] = farPlane;
+            Settings.set(Config.FOG, false);
+        });
+        idle(10);
+        check("Einstellung nebel wirkt", () -> far[1] < far[0] * 0.6f && Math.abs(farPlane - far[0]) < 1f);
+        act("Nebel wieder erlauben und beenden", () -> {
+            note(String.format("Sichtweite %.0f, mit Nebel %.0f, abgeschaltet %.0f", far[0], far[1], farPlane));
+            Settings.reset(Config.FOG);
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.FOG, 0, 1f, Vec3.ZERO));
+        });
+        check("Einstellung stille wirkt", () -> {
+            SOUNDS.clear();
+            Settings.set(Config.SILENCE, false);
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.SILENCE, 100, 1f, Vec3.ZERO));
+            playWorld(SoundEvents.COW_AMBIENT, SoundSource.NEUTRAL, 5);
+            Settings.reset(Config.SILENCE);
+            playWorld(SoundEvents.SHEEP_AMBIENT, SoundSource.NEUTRAL, 5);
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.SILENCE, 0, 0f, Vec3.ZERO));
+            return played(SoundEvents.COW_AMBIENT).size() == 1 && played(SoundEvents.SHEEP_AMBIENT).isEmpty();
+        });
+        check("Einstellung lautstaerke wirkt", () -> {
+            SOUNDS.clear();
+            for (double v : new double[]{1.0, 0.5, 0.0}) {
+                Settings.set(Config.VOLUME, v);
+                ClientSounds.receive(new WhisperMessage(ModRegistry.KNOCK.getId(), WhisperMessage.Where.WORLD, MC.player.position().add(3, 1, 0), 0.5f, 1f));
+            }
+            Settings.reset(Config.VOLUME);
+            List<Played> list = played(ModRegistry.KNOCK.get());
+            return list.size() == 2 && Math.abs(list.get(1).sound().getVolume() / list.get(0).sound().getVolume() - 0.5f) < 0.02f;
+        });
     }
 
     // ------------------------------------------------------------------ Unter der Erde
