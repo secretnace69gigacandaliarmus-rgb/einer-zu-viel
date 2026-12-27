@@ -133,11 +133,16 @@ public final class LieScenes {
                 if (map == null || !calm() || !onMap(map, player.position())) return;
                 Vec3 there = mind.presence.position();
                 if (there == null || !onMap(map, there) || there.distanceTo(player.position()) < 12 * (1 << map.scale)) {
-                    float a = dice.between(0f, 6.283f);
+                    there = null;
                     double d = 38.0 * (1 << map.scale);
-                    there = player.position().add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                    // Am Kartenrand liegen viele Richtungen ausserhalb.
+                    for (int i = 0; i < 12 && there == null; i++) {
+                        float a = dice.between(0f, 6.283f);
+                        Vec3 p = player.position().add(Math.cos(a) * d, 0, Math.sin(a) * d);
+                        if (onMap(map, p)) there = p;
+                    }
+                    if (there == null) return;
                 }
-                if (!onMap(map, there)) return;
                 pos = there;
                 // Der Pfeil ist kein Trugbild: Ab jetzt ist es wirklich genau dort.
                 mind.presence.force(PresenceState.FAR, pos);

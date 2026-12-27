@@ -7,8 +7,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
 
 /** Blickwinkel und freie Sicht. Damit entscheidet sich, was der Spieler gerade sehen kann. */
 public final class Sight {
@@ -27,8 +30,14 @@ public final class Sight {
 
     /** Freie Sicht zwischen zwei Punkten. Glas gilt als durchsichtig. */
     public static boolean clear(Level level, Vec3 from, Vec3 to, Entity entity) {
-        return level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity))
-                .getType() == HitResult.Type.MISS;
+        return cover(level, from, to, entity) == null;
+    }
+
+    /** Der Block, der die Sicht zwischen zwei Punkten versperrt, oder null bei freier Sicht. */
+    @Nullable
+    public static BlockPos cover(Level level, Vec3 from, Vec3 to, Entity entity) {
+        BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
+        return hit.getType() == HitResult.Type.MISS ? null : hit.getBlockPos();
     }
 
     /** Ist der Punkt im Sichtfeld und nicht verdeckt? */

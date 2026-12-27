@@ -341,6 +341,7 @@ public final class SightScenes {
     /** Jemand steht dicht hinter der Scheibe und weicht aus, sobald man hinsieht. */
     public static final class AtWindow extends Sighting {
         private Spots.Window window;
+        private Vec3 escape;
         private int looked;
         private int needed;
         private int leaving = -1;
@@ -363,8 +364,8 @@ public final class SightScenes {
         protected void act() {
             if (leaving >= 0) {
                 float t = Math.min(1f, leaving++ / 5f);
-                body.setCrouching(window.escape().y < window.stand().y);
-                body.place(window.stand().lerp(window.escape(), t), body.getYRot());
+                body.setCrouching(escape.y < window.stand().y);
+                body.place(window.stand().lerp(escape, t), body.getYRot());
                 if (leaving > 9) {
                     mind.presence.dissolve(false);
                     finish();
@@ -377,7 +378,9 @@ public final class SightScenes {
             if (angle < 50 && clear) trigger();
             if (angle < 15 && clear) looked++;
             if (looked >= needed) {
-                leaving = 0;
+                escape = Spots.escape(player, window);
+                if (escape == null) vanish();
+                else leaving = 0;
             } else if (!tapped && shown() > 160 && !wasTriggered()) {
                 // Er hat es nicht bemerkt. Ein Fingerknoechel an der Scheibe hilft nach.
                 tapped = true;

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -194,8 +195,8 @@ public final class Spots {
 
     // ------------------------------------------------------------------ Fenster
 
-    /** @param stand Platz draussen vor der Scheibe, @param escape wohin es ausweicht */
-    public record Window(Vec3 stand, Vec3 escape, BlockPos glass) {}
+    /** @param stand Platz draussen vor der Scheibe, @param out Richtung nach draussen */
+    public record Window(Vec3 stand, Direction out, BlockPos glass) {}
 
     @Nullable
     public static Window window(ServerPlayer player, Dice dice) {
@@ -226,21 +227,44 @@ public final class Spots {
                 Vec3 stand = new Vec3(pane.getX() + 0.5 + out.getStepX() * 1.35, feet.getY(), pane.getZ() + 0.5 + out.getStepZ() * 1.35);
                 rays++;
                 if (!Sight.clear(level, eye, stand.add(0, 1.6, 0), player)) continue;
-                return new Window(stand, escape(level, pane, out, stand), pane);
+                return new Window(stand, out, pane);
             }
         }
         return null;
     }
 
-    private static Vec3 escape(ServerLevel level, BlockPos pane, Direction out, Vec3 stand) {
-        for (int n = 1; n <= 3; n++) {
-            for (Direction side : new Direction[]{out.getClockWise(), out.getCounterClockWise()}) {
-                if (!isGlass(level.getBlockState(pane.relative(side, n))) && !level.getBlockState(pane.relative(side, n)).isAir()) {
-                    return stand.add(side.getStepX() * (n + 0.9), 0, side.getStepZ() * (n + 0.9));
-                }
+    /**
+     * Wohin die Gestalt ausweicht, damit man sie von drinnen nicht mehr sieht: neben das Fenster, sonst unter die
+     * Kante. Wird erst im letzten Moment gesucht, denn der Spieler kann inzwischen woanders stehen.
+     *
+     * @return null, wenn sie nirgends verschwinden kann (zum Beispiel an einer Wand ganz aus Glas)
+     */
+    @Nullable
+    public static Vec3 escape(ServerPlayer player, Window window) {
+        Direction side = window.out().getClockWise();
+        for (double d = 1.2; d <= 4.6; d += 0.4) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                Vec3 to = window.stand().add(side.getStepX() * d * sign, 0, side.getStepZ() * d * sign);
+                BlockPos feet = BlockPos.containing(to);
+                if (!open(player.serverLevel(), feet) || !open(player.serverLevel(), feet.above())) break;
+                if (outOfSight(player, to, side)) return to;
             }
         }
-        return stand.add(0, -1.3, 0);
+        Vec3 down = window.stand().add(0, -1.3, 0);
+        return outOfSight(player, down, side) ? down : null;
+    }
+
+    /** Ist die ganze Gestalt verdeckt? Tueren zaehlen nicht als Deckung, viele haben ein Fenster. */
+    private static boolean outOfSight(ServerPlayer player, Vec3 feet, Direction side) {
+        ServerLevel level = player.serverLevel();
+        for (double height : new double[]{1.75, 1.5, 1.0}) {
+            for (double w = -0.35; w <= 0.36; w += 0.35) {
+                Vec3 point = feet.add(side.getStepX() * w, height, side.getStepZ() * w);
+                BlockPos cover = Sight.cover(level, player.getEyePosition(), point, player);
+                if (cover == null || level.getBlockState(cover).getBlock() instanceof DoorBlock) return false;
+            }
+        }
+        return true;
     }
 
     public static boolean isGlass(BlockState s) {

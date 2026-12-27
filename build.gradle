@@ -65,11 +65,16 @@ minecraft {
         }
 
         // Test im echten Client mit Bildschirmfotos: ./gradlew runSelftestClient
+        // Mehrspieler: zweimal starten, mit -Prolle=gastgeber und -Prolle=gast, dazu derselbe Ordner -Ptreff=...
         selftestClient {
             parent runs.client
-            workingDirectory project.file('run-selftest')
+            def rolle = project.findProperty('rolle') ?: ''
+            workingDirectory project.file(rolle ? "run-${rolle}" : 'run-selftest')
             property 'einerzuviel.selftest', 'true'
-            args '--username', 'Testspieler', '--width', '1280', '--height', '720'
+            property 'einerzuviel.rolle', rolle
+            property 'einerzuviel.treff', project.findProperty('treff') ?: 'treff'
+            args '--username', rolle == 'gast' ? 'Zweiter' : 'Testspieler',
+                    '--width', rolle ? '854' : '1280', '--height', rolle ? '480' : '720'
             mods {
                 "${mod_id}" {
                     source sourceSets.selftest

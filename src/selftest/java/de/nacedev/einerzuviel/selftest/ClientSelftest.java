@@ -96,39 +96,48 @@ public final class ClientSelftest {
     private ClientSelftest() {}
 
     private static final boolean ON = Boolean.getBoolean("einerzuviel.selftest");
-    private static final Minecraft MC = Minecraft.getInstance();
+    static final Minecraft MC = Minecraft.getInstance();
 
     /** @param seconds Frist in echter Zeit */
     private record Step(String what, int seconds, boolean must, BooleanSupplier done) {}
 
-    private record Played(SoundInstance sound, long tick, Vec3 player) {}
+    record Played(SoundInstance sound, long tick, Vec3 player) {}
 
     private static final List<Step> STEPS = new ArrayList<>();
     private static final List<String> RESULTS = new ArrayList<>();
-    private static final List<Played> SOUNDS = new ArrayList<>();
+    static final List<Played> SOUNDS = new ArrayList<>();
     private static int index;
     private static int age;
     private static long since;
     private static long frames;
     private static Runnable onFrame = () -> {};
-    private static Runnable onTick = () -> {};
+    static Runnable onTick = () -> {};
+    /** Laeuft in jedem Tick, auch zwischen den Schritten. */
+    static Runnable always = () -> {};
     private static volatile int serverJobs;
     private static volatile String serverReason;
-    private static boolean walking;
-    private static boolean jumping;
+    static boolean walking;
+    static boolean jumping;
 
-    private static Site site;
+    static Site site;
     private static Vec3 forest;
     private static Vec3 cave;
-    private static Vec3 hills;
+    static Vec3 hills;
 
     // ------------------------------------------------------------------ Ablaufsteuerung
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (!ON || event.phase != TickEvent.Phase.END) return;
-        if (STEPS.isEmpty()) script();
+        if (STEPS.isEmpty()) {
+            switch (System.getProperty("einerzuviel.rolle", "")) {
+                case "gastgeber" -> TwoClients.host();
+                case "gast" -> TwoClients.guest();
+                default -> script();
+            }
+        }
         if (index >= STEPS.size()) return;
+        always.run();
         Step s = STEPS.get(index);
         if (age++ == 0) since = System.currentTimeMillis();
         boolean done;
@@ -169,12 +178,12 @@ public final class ClientSelftest {
         if (jumping) event.getInput().jumping = true;
     }
 
-    private static void result(boolean ok, String text) {
+    static void result(boolean ok, String text) {
         RESULTS.add((ok ? "OK      " : "FEHLER  ") + text);
         EinerZuViel.LOGGER.info("[Client-Test] {} {}", ok ? "OK" : "FEHLER", text);
     }
 
-    private static void note(String text) {
+    static void note(String text) {
         RESULTS.add("INFO    " + text);
         EinerZuViel.LOGGER.info("[Client-Test] INFO {}", text);
     }
@@ -188,27 +197,27 @@ public final class ClientSelftest {
         MC.stop();
     }
 
-    private static void step(String what, int seconds, BooleanSupplier done) {
+    static void step(String what, int seconds, BooleanSupplier done) {
         STEPS.add(new Step(what, seconds, true, done));
     }
 
-    private static void act(String what, Runnable r) {
+    static void act(String what, Runnable r) {
         step(what, 60, () -> {
             r.run();
             return true;
         });
     }
 
-    private static void idle(int ticks) {
+    static void idle(int ticks) {
         STEPS.add(new Step("warten", 120, false, () -> age > ticks));
     }
 
-    private static void check(String what, BooleanSupplier ok) {
+    static void check(String what, BooleanSupplier ok) {
         act(what, () -> result(ok.getAsBoolean(), what));
     }
 
     /** Wartet auf zwei neue Bilder und speichert dann eines. */
-    private static void shot(String name) {
+    static void shot(String name) {
         long[] start = {0};
         step("Bild " + name, 30, () -> {
             if (age == 1) start[0] = frames;
@@ -218,25 +227,25 @@ public final class ClientSelftest {
         });
     }
 
-    private static void grab(String name) {
+    static void grab(String name) {
         Screenshot.grab(MC.gameDirectory, name + ".png", MC.getMainRenderTarget(), c -> {});
     }
 
     // ------------------------------------------------------------------ Server
 
-    private static MinecraftServer server() {
+    static MinecraftServer server() {
         return MC.getSingleplayerServer();
     }
 
-    private static ServerPlayer me() {
+    static ServerPlayer me() {
         return server().getPlayerList().getPlayers().get(0);
     }
 
-    private static PlayerMind mind() {
+    static PlayerMind mind() {
         return MindStore.get(server()).of(me().getUUID());
     }
 
-    private static void server(String what, int seconds, Runnable job) {
+    static void server(String what, int seconds, Runnable job) {
         step(what, seconds, () -> {
             if (age == 1) {
                 serverJobs++;
@@ -256,7 +265,7 @@ public final class ClientSelftest {
         });
     }
 
-    private static void teleport(Supplier<Vec3> to, float yaw) {
+    static void teleport(Supplier<Vec3> to, float yaw) {
         server("teleportieren", 60, () -> {
             Vec3 p = to.get();
             me().teleportTo(me().serverLevel(), p.x, p.y, p.z, yaw, 0f);
@@ -275,7 +284,7 @@ public final class ClientSelftest {
         });
     }
 
-    private static void time(int ticks) {
+    static void time(int ticks) {
         server("Tageszeit", 10, () -> server().overworld().setDayTime(ticks));
         idle(5);
     }
@@ -321,7 +330,7 @@ public final class ClientSelftest {
 
     // ------------------------------------------------------------------ Client
 
-    private static PresenceEntity figure() {
+    static PresenceEntity figure() {
         if (MC.level == null) return null;
         for (Entity e : MC.level.entitiesForRendering()) {
             if (e instanceof PresenceEntity p && !p.isRemoved()) return p;
@@ -329,7 +338,7 @@ public final class ClientSelftest {
         return null;
     }
 
-    private static void look(Vec3 target) {
+    static void look(Vec3 target) {
         Vec3 d = target.subtract(MC.player.getEyePosition());
         MC.player.setYRot((float) Math.toDegrees(Mth.atan2(d.z, d.x)) - 90f);
         MC.player.setXRot((float) -Math.toDegrees(Mth.atan2(d.y, d.horizontalDistance())));
@@ -340,7 +349,7 @@ public final class ClientSelftest {
         if (f != null) look(f.position().add(0, 1.1, 0));
     }
 
-    private static void fov(int v) {
+    static void fov(int v) {
         act("Sichtfeld", () -> MC.options.fov().set(v));
     }
 
@@ -403,7 +412,7 @@ public final class ClientSelftest {
         idle(5);
     }
 
-    private static void createWorld() {
+    static void createWorld() {
         act("Neue Survival-Welt", () -> {
             GameRules rules = new GameRules();
             rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
@@ -415,24 +424,34 @@ public final class ClientSelftest {
         });
         step("Welt betreten", 400, () -> MC.player != null && MC.level != null && MC.screen == null && server() != null
                 && !server().getPlayerList().getPlayers().isEmpty());
-        act("Tonprotokoll", () -> MC.getSoundManager().addListener((sound, events) ->
-                SOUNDS.add(new Played(sound, MC.level == null ? 0 : MC.level.getGameTime(), MC.player == null ? Vec3.ZERO : MC.player.position()))));
+        act("Tonprotokoll", ClientSelftest::listen);
         STEPS.add(new Step("Chunks zeichnen", 90, false, () -> age > 60 && MC.levelRenderer.hasRenderedAllChunks()));
         shot("03_neue_welt");
         check("Normale Survival-Welt, Mod ist aktiv", () -> MC.gameMode.getPlayerMode() == GameType.SURVIVAL
                 && mind().nextBeat > server().overworld().getGameTime() + 10000);
     }
 
-    /** Sucht Wald, Hoehle und einen Bauplatz in der echten Landschaft. */
-    private static void prepare() {
+    static void listen() {
+        MC.getSoundManager().addListener((sound, events) ->
+                SOUNDS.add(new Played(sound, MC.level == null ? 0 : MC.level.getGameTime(), MC.player == null ? Vec3.ZERO : MC.player.position())));
+    }
+
+    /**
+     * Wald, Hoehle, Bauplatz und Aussicht in der echten Landschaft. Die Welt hat einen festen Startwert, deshalb
+     * sind gute Plaetze bekannt. Passt einer nicht (mehr), wird neu gesucht.
+     */
+    static void prepare() {
         server("Orte suchen", 240, () -> {
             ServerLevel level = server().overworld();
             ServerPlayer p = me();
             p.getAbilities().invulnerable = true;
             p.onUpdateAbilities();
-            BlockPos spawn = p.blockPosition();
-            forest = woods(level, spawn);
-            BlockPos ground = flat(level, forest == null ? spawn : BlockPos.containing(forest));
+            BlockPos spawn = level.getSharedSpawnPos();
+            forest = surface(level, 309, -324);
+            if (!Spots.standable(level, BlockPos.containing(forest)) || trunks(level, BlockPos.containing(forest)) < 5) forest = woods(level, spawn);
+            BlockPos ground = new BlockPos(181, 68, -292);
+            surface(level, 184, -290);
+            if (!dry(level, ground)) ground = flat(level, forest == null ? spawn : BlockPos.containing(forest));
             site = new Site(level, ground);
             site.fill(ground.offset(-6, -1, -6), ground.offset(14, -1, 34), Blocks.GRASS_BLOCK.defaultBlockState());
             site.fill(ground.offset(-6, 0, -6), ground.offset(14, 14, 34), Blocks.AIR.defaultBlockState());
@@ -444,15 +463,18 @@ public final class ClientSelftest {
             site.known(m);
             m.arcs.roomTemplate = RoomTemplate.capture(level, site.bed());
             m.routines.add(site.record(p));
-            cave = hollow(level, ground);
-            hills = view(level, spawn);
+            cave = new Vec3(172.5, 29, -293.5);
+            surface(level, 172, -294);
+            if (!Spots.standable(level, BlockPos.containing(cave)) || level.canSeeSky(BlockPos.containing(cave))) cave = hollow(level, ground);
+            hills = surface(level, -342, 536);
+            if (!Spots.standable(level, BlockPos.containing(hills))) hills = view(level, spawn);
             note("Wald " + forest + ", Haus " + ground + ", Hoehle " + cave + ", Aussicht " + hills);
         });
         teleport(() -> site.front(10), 180f);
         shot("04_haus");
     }
 
-    private static Vec3 surface(ServerLevel level, int x, int z) {
+    static Vec3 surface(ServerLevel level, int x, int z) {
         level.getChunk(x >> 4, z >> 4);
         return new Vec3(x + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5);
     }
@@ -468,19 +490,24 @@ public final class ClientSelftest {
             Vec3 p = surface(level, found.getFirst().getX() + r.nextInt(161) - 80, found.getFirst().getZ() + r.nextInt(161) - 80);
             BlockPos b = BlockPos.containing(p);
             if (!Spots.standable(level, b) || !level.getBlockState(b.below()).is(Blocks.GRASS_BLOCK)) continue;
-            int trunks = 0;
-            for (int x = -34; x <= 34; x += 2) {
-                for (int z = -34; z <= 34; z += 2) {
-                    BlockPos top = BlockPos.containing(surface(level, b.getX() + x, b.getZ() + z)).below();
-                    if (x * x + z * z > 16 * 16 && level.getBlockState(top).is(BlockTags.LOGS)) trunks++;
-                }
-            }
+            int trunks = trunks(level, b);
             if (trunks > most) {
                 most = trunks;
                 best = p;
             }
         }
         return best;
+    }
+
+    private static int trunks(ServerLevel level, BlockPos b) {
+        int trunks = 0;
+        for (int x = -34; x <= 34; x += 2) {
+            for (int z = -34; z <= 34; z += 2) {
+                BlockPos top = BlockPos.containing(surface(level, b.getX() + x, b.getZ() + z)).below();
+                if (x * x + z * z > 16 * 16 && level.getBlockState(top).is(BlockTags.LOGS)) trunks++;
+            }
+        }
+        return trunks;
     }
 
     /** Baumloses Land mit Hoehenunterschieden. */

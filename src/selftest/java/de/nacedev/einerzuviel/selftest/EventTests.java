@@ -2,11 +2,14 @@ package de.nacedev.einerzuviel.selftest;
 
 import de.nacedev.einerzuviel.EinerZuViel;
 import de.nacedev.einerzuviel.config.Config;
+import de.nacedev.einerzuviel.core.Ctx;
+import de.nacedev.einerzuviel.core.logic.Dice;
 import de.nacedev.einerzuviel.core.logic.PresenceState;
 import de.nacedev.einerzuviel.event.scene.RoomTemplate;
 import de.nacedev.einerzuviel.net.EffectMessage.Effect;
 import de.nacedev.einerzuviel.net.WhisperMessage.Where;
 import de.nacedev.einerzuviel.presence.PresenceEntity;
+import de.nacedev.einerzuviel.presence.Spots;
 import de.nacedev.einerzuviel.registry.ModRegistry;
 import de.nacedev.einerzuviel.util.Sight;
 import de.nacedev.einerzuviel.util.WorldGuard;
@@ -282,8 +285,10 @@ public class EventTests {
         r.join(r.site.front(60), 0f, 3).then(() -> {
             ItemStack stack = MapItem.create(r.level, r.fake.player.getBlockX(), r.fake.player.getBlockZ(), (byte) 1, true, false);
             map[0] = MapItem.getSavedData(stack, r.level);
+            // Karten liegen in einem festen Raster. Der Spieler soll nicht zufaellig auf dem Rand stehen.
+            r.fake.put(new Vec3(map[0].centerX + 40, r.site.base.getY(), map[0].centerZ - 30), 0f);
             r.fake.player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        }).launch("pfeil").happens("pfeil", 5).idle(20).then(() -> {
+        }).idle(3).launch("pfeil").happens("pfeil", 5).idle(20).then(() -> {
             var m = r.fake.last(Effect.MAP_ARROW);
             need(m != null && Math.abs(m.pos().x) < 63 && Math.abs(m.pos().z) < 63, "Pfeil liegt nicht auf der Karte");
             need(m.strength() >= 0 && m.strength() <= 15, "Drehung " + m.strength());
@@ -700,7 +705,23 @@ public class EventTests {
             r.fake.lookAt(f.position().add(0, 1.55, 0));
             clear[0] = Sight.clear(r.level, r.fake.player.getEyePosition(), f.position().add(0, 1.55, 0), r.fake.player);
         }).happens("fenster", 20).ends("fenster", 60).check("ist zur Seite oder nach unten verschwunden", () -> !clear[0]).idle(3)
-                .check("Client raeumt auf", () -> r.fake.figuresNow.isEmpty()).go();
+                .check("Client raeumt auf", () -> r.fake.figuresNow.isEmpty()).then(() -> {
+                    // Von jeder Stelle im Haus und an jedem Fenster muss sie verschwinden koennen, auch neben der Tuer.
+                    Dice dice = Ctx.of(r.fake.player, r.mind).dice();
+                    Set<BlockPos> panes = new HashSet<>();
+                    for (Vec3 p : List.of(r.site.spot(4.5, 0, 4.5), r.site.spot(2.5, 0, 6.5), r.site.spot(6.5, 0, 6.5), r.site.spot(4.5, 0, 2.5), r.site.spot(6.5, 0, 4.5))) {
+                        r.fake.put(p, 0f);
+                        for (int i = 0; i < 40; i++) {
+                            Spots.Window w = Spots.window(r.fake.player, dice);
+                            if (w == null) continue;
+                            panes.add(w.glass());
+                            Vec3 to = Spots.escape(r.fake.player, w);
+                            need(to != null, "kein Versteck am Fenster " + w.glass() + " von " + p);
+                            need(!Sight.clear(r.level, r.fake.player.getEyePosition(), to.add(0, 1.55, 0), r.fake.player), "noch zu sehen am Fenster " + w.glass() + " von " + p);
+                        }
+                    }
+                    need(panes.size() >= 6, "nur " + panes.size() + " Fenster geprueft");
+                }).go();
     }
 
     @GameTest(template = EMPTY, batch = "probe", timeoutTicks = LONG)

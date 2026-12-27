@@ -2,7 +2,7 @@ name: Bauen und testen
 
 on:
   push:
-    branches-ignore: ['testlauf']
+    branches-ignore: ['testlauf', 'testlauf2']
   workflow_dispatch:
 
 permissions:
@@ -89,3 +89,34 @@ jobs:
           cd /tmp/ablage && git init -q -b testlauf && git add -A
           git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Bilder aus Lauf ${{ github.run_id }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf
+
+  mehrspieler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bildschirm und Software-Grafik einrichten
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxrandr2 libxxf86vm1 libxi6 libxinerama1
+      - name: Zwei echte Clients spielen zusammen
+        run: |
+          chmod +x gradlew
+          bash tools/zwei-clients.sh
+          tail -n 40 gastgeber.log ../gast/gast.log
+          cat run-gastgeber/ergebnis.txt ../gast/run-gast/ergebnis.txt
+          ! grep -q FEHLER run-gastgeber/ergebnis.txt ../gast/run-gast/ergebnis.txt
+      - name: Bilder auf einem Nebenzweig ablegen
+        if: always() && github.ref_name == 'entwicklung'
+        run: |
+          mkdir -p /tmp/ablage/gastgeber /tmp/ablage/gast
+          cp -r run-gastgeber/screenshots run-gastgeber/ergebnis.txt run-gastgeber/logs/latest.log gastgeber.log /tmp/ablage/gastgeber/ || true
+          cp -r ../gast/run-gast/screenshots ../gast/run-gast/ergebnis.txt ../gast/run-gast/logs/latest.log ../gast/gast.log /tmp/ablage/gast/ || true
+          cd /tmp/ablage && git init -q -b testlauf2 && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Mehrspieler aus Lauf ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf2
