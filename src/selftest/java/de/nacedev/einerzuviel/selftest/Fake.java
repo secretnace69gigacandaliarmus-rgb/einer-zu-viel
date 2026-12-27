@@ -29,10 +29,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -68,6 +71,13 @@ final class Fake {
     private float lastHealth = 20f;
     private boolean gone;
     private static int count;
+
+    static {
+        // Die kuenstlichen Spieler gehen durch Waende. Ersticken sollen sie dabei nicht.
+        MinecraftForge.EVENT_BUS.addListener((LivingAttackEvent e) -> {
+            if (e.getSource().is(DamageTypes.IN_WALL)) e.setCanceled(true);
+        });
+    }
 
     private Fake(ServerPlayer player, EmbeddedChannel channel) {
         this.player = player;

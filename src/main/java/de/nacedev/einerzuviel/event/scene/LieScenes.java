@@ -1,6 +1,7 @@
 package de.nacedev.einerzuviel.event.scene;
 
 import de.nacedev.einerzuviel.core.Ctx;
+import de.nacedev.einerzuviel.core.logic.PresenceState;
 import de.nacedev.einerzuviel.event.Scene;
 import de.nacedev.einerzuviel.net.EffectMessage;
 import de.nacedev.einerzuviel.net.Net;
@@ -138,6 +139,8 @@ public final class LieScenes {
                 }
                 if (!onMap(map, there)) return;
                 pos = there;
+                // Der Pfeil ist kein Trugbild: Ab jetzt ist es wirklich genau dort.
+                mind.presence.force(PresenceState.FAR, pos);
                 until = age + dice.between(240, 500);
                 trigger();
                 send(map);

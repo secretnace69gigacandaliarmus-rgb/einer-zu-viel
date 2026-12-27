@@ -47,3 +47,37 @@ jobs:
           chmod +x gradlew
           mkdir -p run-gametest && cp tools/testwelt.properties run-gametest/server.properties
           ./gradlew runGameTestServer --no-daemon -Pnur="${NUR}"
+
+  clienttest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Bildschirm und Software-Grafik einrichten
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxrandr2 libxxf86vm1 libxi6 libxinerama1
+      - name: Echten Client starten und Bildschirmfotos machen
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          chmod +x gradlew
+          mkdir -p run-selftest && cp tools/testclient.options run-selftest/options.txt
+          timeout 35m xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runSelftestClient --no-daemon || true
+          cat run-selftest/ergebnis.txt
+          ! grep -q FEHLER run-selftest/ergebnis.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clienttest
+          path: |
+            run-selftest/screenshots
+            run-selftest/ergebnis.txt
+            run-selftest/logs/latest.log
+            run-selftest/crash-reports

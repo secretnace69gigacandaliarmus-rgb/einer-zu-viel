@@ -1,0 +1,963 @@
+package de.nacedev.einerzuviel.selftest;
+
+import com.mojang.datafixers.util.Pair;
+import de.nacedev.einerzuviel.EinerZuViel;
+import de.nacedev.einerzuviel.client.ClientEffects;
+import de.nacedev.einerzuviel.client.ClientSounds;
+import de.nacedev.einerzuviel.client.SettingsScreen;
+import de.nacedev.einerzuviel.config.Config;
+import de.nacedev.einerzuviel.core.Ctx;
+import de.nacedev.einerzuviel.core.HorrorDirector;
+import de.nacedev.einerzuviel.core.MindStore;
+import de.nacedev.einerzuviel.core.PlayerMind;
+import de.nacedev.einerzuviel.core.Snapshot;
+import de.nacedev.einerzuviel.core.logic.PresenceState;
+import de.nacedev.einerzuviel.event.Events;
+import de.nacedev.einerzuviel.event.Scene;
+import de.nacedev.einerzuviel.event.scene.RoomTemplate;
+import de.nacedev.einerzuviel.memory.Routine;
+import de.nacedev.einerzuviel.net.EffectMessage;
+import de.nacedev.einerzuviel.net.WhisperMessage;
+import de.nacedev.einerzuviel.presence.PresenceEntity;
+import de.nacedev.einerzuviel.presence.Spots;
+import de.nacedev.einerzuviel.registry.ModRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.saveddata.maps.MapDecoration;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Test im echten Client: erzeugt eine normale Survival-Welt, loest die sichtbaren Ereignisse aus, macht
+ * Bildschirmfotos und prueft Ton, Karte, Kompass, Nebel und Schwarzblende. Startet nur mit
+ * ./gradlew runSelftestClient. Ergebnisse: run-selftest/ergebnis.txt und run-selftest/screenshots.
+ */
+@Mod.EventBusSubscriber(modid = EinerZuViel.MODID, value = Dist.CLIENT)
+public final class ClientSelftest {
+    private ClientSelftest() {}
+
+    private static final boolean ON = Boolean.getBoolean("einerzuviel.selftest");
+    private static final Minecraft MC = Minecraft.getInstance();
+
+    /** @param seconds Frist in echter Zeit */
+    private record Step(String what, int seconds, boolean must, BooleanSupplier done) {}
+
+    private record Played(SoundInstance sound, long tick, Vec3 player) {}
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final List<String> RESULTS = new ArrayList<>();
+    private static final List<Played> SOUNDS = new ArrayList<>();
+    private static int index;
+    private static int age;
+    private static long since;
+    private static long frames;
+    private static Runnable onFrame = () -> {};
+    private static Runnable onTick = () -> {};
+    private static volatile int serverJobs;
+    private static volatile String serverReason;
+
+    private static Site site;
+    private static Vec3 forest;
+    private static Vec3 cave;
+
+    // ------------------------------------------------------------------ Ablaufsteuerung
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (!ON || event.phase != TickEvent.Phase.END) return;
+        if (STEPS.isEmpty()) script();
+        if (index >= STEPS.size()) return;
+        Step s = STEPS.get(index);
+        if (age++ == 0) since = System.currentTimeMillis();
+        boolean done;
+        try {
+            onTick.run();
+            done = s.done().getAsBoolean();
+        } catch (Throwable t) {
+            EinerZuViel.LOGGER.error("[Client-Test] {}", s.what(), t);
+            result(false, s.what() + ": " + t);
+            done = true;
+        }
+        if (!done && System.currentTimeMillis() - since > s.seconds() * 1000L) {
+            if (s.must()) result(false, "nicht erfuellt nach " + s.seconds() + " s: " + s.what());
+            done = true;
+        }
+        if (done) {
+            index++;
+            age = 0;
+            if (index >= STEPS.size()) finish();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRender(TickEvent.RenderTickEvent event) {
+        if (!ON || event.phase != TickEvent.Phase.END) return;
+        frames++;
+        onFrame.run();
+    }
+
+    private static void result(boolean ok, String text) {
+        RESULTS.add((ok ? "OK      " : "FEHLER  ") + text);
+        EinerZuViel.LOGGER.info("[Client-Test] {} {}", ok ? "OK" : "FEHLER", text);
+    }
+
+    private static void note(String text) {
+        RESULTS.add("INFO    " + text);
+        EinerZuViel.LOGGER.info("[Client-Test] INFO {}", text);
+    }
+
+    private static void finish() {
+        try {
+            Files.write(Path.of("ergebnis.txt"), RESULTS, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            EinerZuViel.LOGGER.error("Ergebnis nicht geschrieben", e);
+        }
+        MC.stop();
+    }
+
+    private static void step(String what, int seconds, BooleanSupplier done) {
+        STEPS.add(new Step(what, seconds, true, done));
+    }
+
+    private static void act(String what, Runnable r) {
+        step(what, 60, () -> {
+            r.run();
+            return true;
+        });
+    }
+
+    private static void idle(int ticks) {
+        STEPS.add(new Step("warten", 120, false, () -> age > ticks));
+    }
+
+    private static void check(String what, BooleanSupplier ok) {
+        act(what, () -> result(ok.getAsBoolean(), what));
+    }
+
+    /** Wartet auf zwei neue Bilder und speichert dann eines. */
+    private static void shot(String name) {
+        long[] start = {0};
+        step("Bild " + name, 30, () -> {
+            if (age == 1) start[0] = frames;
+            if (frames < start[0] + 3) return false;
+            grab(name);
+            return true;
+        });
+    }
+
+    private static void grab(String name) {
+        Screenshot.grab(MC.gameDirectory, name + ".png", MC.getMainRenderTarget(), c -> {});
+    }
+
+    // ------------------------------------------------------------------ Server
+
+    private static MinecraftServer server() {
+        return MC.getSingleplayerServer();
+    }
+
+    private static ServerPlayer me() {
+        return server().getPlayerList().getPlayers().get(0);
+    }
+
+    private static PlayerMind mind() {
+        return MindStore.get(server()).of(me().getUUID());
+    }
+
+    private static void server(String what, int seconds, Runnable job) {
+        step(what, seconds, () -> {
+            if (age == 1) {
+                serverJobs++;
+                server().execute(() -> {
+                    try {
+                        job.run();
+                    } catch (Throwable t) {
+                        EinerZuViel.LOGGER.error("[Client-Test] {}", what, t);
+                        MC.execute(() -> result(false, what + ": " + t));
+                    } finally {
+                        serverJobs--;
+                    }
+                });
+                return false;
+            }
+            return serverJobs == 0;
+        });
+    }
+
+    private static void teleport(Supplier<Vec3> to, float yaw) {
+        server("teleportieren", 60, () -> {
+            Vec3 p = to.get();
+            me().teleportTo(me().serverLevel(), p.x, p.y, p.z, yaw, 0f);
+            me().setHealth(20f);
+        });
+        idle(10);
+        STEPS.add(new Step("Chunks zeichnen", 45, false, () -> age > 40 && MC.levelRenderer.hasRenderedAllChunks()));
+    }
+
+    private static void stage(int imitation) {
+        server("Phase einstellen", 10, () -> {
+            PlayerMind m = mind();
+            m.stopScenes();
+            m.imitation = imitation;
+            m.pausedUntil = Long.MAX_VALUE / 2;
+        });
+    }
+
+    private static void time(int ticks) {
+        server("Tageszeit", 10, () -> server().overworld().setDayTime(ticks));
+        idle(5);
+    }
+
+    /** Versucht ein Ereignis, dreht sich notfalls weiter, bis es passt. */
+    private static void event(String id, int turns) {
+        int[] tries = {0};
+        step("Ereignis " + id + " starten", 90, () -> {
+            if (age % 12 == 1 && serverJobs == 0) {
+                serverJobs++;
+                serverReason = "?";
+                server().execute(() -> {
+                    try {
+                        PlayerMind m = mind();
+                        m.stopScenes();
+                        m.snapshot = Snapshot.probe(me(), m);
+                        m.lastHappened = -100000;
+                        serverReason = HorrorDirector.launch(Ctx.of(me(), m), Events.byId(id));
+                    } finally {
+                        serverJobs--;
+                    }
+                });
+                return false;
+            }
+            if (age % 12 != 6) return false;
+            if (serverReason == null) return true;
+            if (++tries[0] > turns) {
+                result(false, "Ereignis " + id + " geht hier nicht: " + serverReason);
+                return true;
+            }
+            MC.player.setYRot(MC.player.getYRot() + 360f / Math.max(1, turns));
+            return false;
+        });
+    }
+
+    private static void waitFor(String id, int seconds) {
+        step("Ereignis " + id + " tritt ein", seconds, () -> mind().seen(id).uses > 0);
+    }
+
+    private static void ends(String id, int seconds) {
+        step("Ereignis " + id + " endet", seconds, () -> mind().scenes.stream().noneMatch(s -> s.event().id().equals(id)));
+    }
+
+    // ------------------------------------------------------------------ Client
+
+    private static PresenceEntity figure() {
+        if (MC.level == null) return null;
+        for (Entity e : MC.level.entitiesForRendering()) {
+            if (e instanceof PresenceEntity p && !p.isRemoved()) return p;
+        }
+        return null;
+    }
+
+    private static void look(Vec3 target) {
+        Vec3 d = target.subtract(MC.player.getEyePosition());
+        MC.player.setYRot((float) Math.toDegrees(Mth.atan2(d.z, d.x)) - 90f);
+        MC.player.setXRot((float) -Math.toDegrees(Mth.atan2(d.y, d.horizontalDistance())));
+    }
+
+    private static void lookAtFigure() {
+        PresenceEntity f = figure();
+        if (f != null) look(f.position().add(0, 1.1, 0));
+    }
+
+    private static void fov(int v) {
+        act("Sichtfeld", () -> MC.options.fov().set(v));
+    }
+
+    private static void figureAppears(String id) {
+        step("Gestalt erscheint (" + id + ")", 20, () -> figure() != null);
+    }
+
+    private static void figureGone(String id) {
+        step("Gestalt ist weg (" + id + ")", 60, () -> figure() == null);
+        check("Gestalt verschwindet wieder: " + id, () -> figure() == null);
+    }
+
+    // ------------------------------------------------------------------ Drehbuch
+
+    private static void script() {
+        step("Startbildschirm", 240, () -> MC.screen instanceof TitleScreen && MC.getOverlay() == null);
+        idle(20);
+        settings();
+        createWorld();
+        prepare();
+        figures();
+        lies();
+        perception();
+        soundSystem();
+        underground();
+        everydayLife();
+    }
+
+    private static void settings() {
+        act("Einstellungen oeffnen", () -> MC.setScreen(new SettingsScreen(MC.screen)));
+        idle(5);
+        shot("01_einstellungen_oben");
+        act("nach unten scrollen", () -> MC.screen.children().forEach(c -> {
+            if (c instanceof AbstractSelectionList<?> list) list.setScrollAmount(10000);
+        }));
+        shot("02_einstellungen_unten");
+        act("Einstellung mit der Tastatur aendern", () -> {
+            // Schieberegler fuer die Haeufigkeit: Mausklick genau wie ein Spieler
+            MC.screen.children().forEach(c -> {
+                if (c instanceof AbstractSelectionList<?> list) list.setScrollAmount(0);
+            });
+        });
+        idle(5);
+        boolean[] before = {false};
+        act("Nebel-Schalter anklicken", () -> {
+            before[0] = Config.FOG.get();
+            int x = MC.screen.width / 2 + 80;
+            // Kopfzeile (25) plus halber Knopf unter dem oberen Rand der Liste
+            MC.screen.mouseClicked(x, 32 + 4 + 25 + 10, 0);
+        });
+        idle(12);
+        check("Schalter im Menue wirkt", () -> Config.FOG.get() != before[0]);
+        act("zurueck", () -> {
+            MC.screen.mouseClicked(MC.screen.width / 2 + 80, 32 + 4 + 25 + 10, 0);
+        });
+        idle(12);
+        check("Schalter wieder zurueck", () -> Config.FOG.get() == before[0]);
+        act("Einstellungen schliessen", () -> MC.screen.onClose());
+        idle(5);
+    }
+
+    private static void createWorld() {
+        act("Neue Survival-Welt", () -> {
+            GameRules rules = new GameRules();
+            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+            rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+            MC.createWorldOpenFlows().createFreshLevel("selbsttest", new LevelSettings("Selbsttest", GameType.SURVIVAL, false,
+                    Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT), new WorldOptions(20240601L, true, false),
+                    WorldPresets::createNormalWorldDimensions);
+        });
+        step("Welt betreten", 400, () -> MC.player != null && MC.level != null && MC.screen == null && server() != null
+                && !server().getPlayerList().getPlayers().isEmpty());
+        act("Tonprotokoll", () -> MC.getSoundManager().addListener((sound, events) ->
+                SOUNDS.add(new Played(sound, MC.level == null ? 0 : MC.level.getGameTime(), MC.player == null ? Vec3.ZERO : MC.player.position()))));
+        STEPS.add(new Step("Chunks zeichnen", 90, false, () -> age > 60 && MC.levelRenderer.hasRenderedAllChunks()));
+        shot("03_neue_welt");
+        check("Normale Survival-Welt, Mod ist aktiv", () -> MC.gameMode.getPlayerMode() == GameType.SURVIVAL
+                && mind().nextBeat > server().overworld().getGameTime() + 10000);
+    }
+
+    /** Sucht Wald, Hoehle und einen Bauplatz in der echten Landschaft. */
+    private static void prepare() {
+        server("Orte suchen", 240, () -> {
+            ServerLevel level = server().overworld();
+            ServerPlayer p = me();
+            p.getAbilities().invulnerable = true;
+            p.onUpdateAbilities();
+            BlockPos spawn = p.blockPosition();
+            forest = woods(level, spawn);
+            BlockPos ground = flat(level, forest == null ? spawn : BlockPos.containing(forest));
+            site = new Site(level, ground);
+            site.fill(ground.offset(-6, -1, -6), ground.offset(14, -1, 34), Blocks.GRASS_BLOCK.defaultBlockState());
+            site.fill(ground.offset(-6, 0, -6), ground.offset(14, 14, 34), Blocks.AIR.defaultBlockState());
+            site.house();
+            site.frame();
+            site.armorStand();
+            PlayerMind m = mind();
+            m.pausedUntil = Long.MAX_VALUE / 2;
+            site.known(m);
+            m.arcs.roomTemplate = RoomTemplate.capture(level, site.bed());
+            m.routines.add(site.record(p));
+            cave = hollow(level, ground);
+            note("Wald " + forest + ", Haus " + ground + ", Hoehle " + cave);
+        });
+        teleport(() -> site.front(10), 180f);
+        shot("04_haus");
+    }
+
+    private static Vec3 surface(ServerLevel level, int x, int z) {
+        level.getChunk(x >> 4, z >> 4);
+        return new Vec3(x + 0.5, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5);
+    }
+
+    private static Vec3 woods(ServerLevel level, BlockPos from) {
+        Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(BiomeTags.IS_FOREST), from, 3000, 32, 64);
+        if (found == null) return null;
+        // Ein freier Platz mit Baeumen ringsum, kein Baumwipfel
+        for (int i = 0; i < 400; i++) {
+            RandomSource r = level.random;
+            Vec3 p = surface(level, found.getFirst().getX() + r.nextInt(121) - 60, found.getFirst().getZ() + r.nextInt(121) - 60);
+            BlockPos b = BlockPos.containing(p);
+            if (Spots.standable(level, b) && level.getBlockState(b.below()).is(Blocks.GRASS_BLOCK)) return p;
+        }
+        return surface(level, found.getFirst().getX(), found.getFirst().getZ());
+    }
+
+    private static BlockPos flat(ServerLevel level, BlockPos from) {
+        BlockPos best = from;
+        int bestSpread = Integer.MAX_VALUE;
+        for (int dx = -128; dx <= 128; dx += 16) {
+            for (int dz = -128; dz <= 128; dz += 16) {
+                int min = Integer.MAX_VALUE;
+                int max = Integer.MIN_VALUE;
+                for (int x = -6; x <= 14; x += 5) {
+                    for (int z = -6; z <= 34; z += 8) {
+                        int h = (int) surface(level, from.getX() + dx + x, from.getZ() + dz + z).y;
+                        min = Math.min(min, h);
+                        max = Math.max(max, h);
+                    }
+                }
+                BlockPos p = new BlockPos(from.getX() + dx, min, from.getZ() + dz);
+                if (max - min < bestSpread && min > level.getSeaLevel() && level.getFluidState(p.below()).isEmpty()) {
+                    bestSpread = max - min;
+                    best = p;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static Vec3 hollow(ServerLevel level, BlockPos near) {
+        for (int ring = 0; ring < 14; ring++) {
+            for (int i = 0; i < 60; i++) {
+                int x = near.getX() + level.random.nextInt(ring * 32 + 33) - ring * 16 - 16;
+                int z = near.getZ() + level.random.nextInt(ring * 32 + 33) - ring * 16 - 16;
+                int top = (int) surface(level, x, z).y;
+                for (int y = top - 14; y > -50; y--) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (Spots.standable(level, p) && level.getBlockState(p.above(2)).isAir()
+                            && Spots.standable(level, p.north(3)) && Spots.standable(level, p.south(3))
+                            && !level.canSeeSky(p)) return Vec3.atBottomCenterOf(p);
+                }
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ Die Gestalt
+
+    private static void figures() {
+        // Am Waldrand, Phase 2: fast schwarz
+        stage(20);
+        time(9000);
+        teleport(() -> forest, 0f);
+        event("waldrand", 12);
+        figureAppears("waldrand");
+        shot("10_waldrand_normal");
+        fov(30);
+        act("hinsehen", ClientSelftest::lookAtFigure);
+        shot("11_waldrand_nah_phase2");
+        figureGone("waldrand");
+        shot("12_waldrand_danach");
+        fov(70);
+
+        // Auf dem Huegel
+        teleport(() -> site.front(20), 0f);
+        event("huegel", 8);
+        figureAppears("huegel");
+        fov(30);
+        act("hinsehen", ClientSelftest::lookAtFigure);
+        shot("13_huegel");
+        act("weiter hinsehen", () -> onTick = ClientSelftest::lookAtFigure);
+        figureGone("huegel");
+        act("Blick loslassen", () -> onTick = () -> {});
+        fov(70);
+
+        // Der Gruss in Phase 3 und 4
+        for (int imitation : new int[]{45, 90}) {
+            int phase = imitation == 45 ? 3 : 4;
+            stage(imitation);
+            time(phase == 3 ? 11500 : 6000);
+            teleport(() -> site.front(4), 0f);
+            event("gruss", 8);
+            figureAppears("gruss");
+            fov(phase == 3 ? 30 : 22);
+            act("hinsehen", () -> onTick = ClientSelftest::lookAtFigure);
+            idle(5);
+            shot("2" + phase + "_gruss_phase" + phase);
+            act("ducken", () -> MC.options.keyShift.setDown(true));
+            idle(24);
+            shot("2" + phase + "_gruss_phase" + phase + "_geduckt");
+            check("Gestalt duckt sich mit (Phase " + phase + ")", () -> figure() != null && figure().isDucked());
+            act("aufstehen", () -> MC.options.keyShift.setDown(false));
+            idle(10);
+            act("noch einmal ducken", () -> MC.options.keyShift.setDown(true));
+            idle(8);
+            act("aufstehen", () -> MC.options.keyShift.setDown(false));
+            idle(4);
+            check("Gruss erkannt (Phase " + phase + ")", () -> mind().habits.greetings >= phase - 2);
+            act("Blick loslassen", () -> onTick = () -> {});
+            fov(70);
+            stage(imitation);
+            idle(12);
+        }
+
+        // Am Fenster, nachts von innen
+        stage(45);
+        time(14500);
+        teleport(() -> site.spot(4.5, 0, 4.5), 0f);
+        act("zum Fenster sehen", () -> look(site.at(6, 1, 8).getCenter()));
+        event("fenster", 1);
+        figureAppears("fenster");
+        act("hinsehen", ClientSelftest::lookAtFigure);
+        shot("30_fenster");
+        figureGone("fenster");
+        shot("31_fenster_danach");
+
+        // Die Probe: jemand geht deine Runde
+        stage(90);
+        teleport(() -> site.front(9), 180f);
+        event("probe", 1);
+        figureAppears("probe");
+        fov(45);
+        act("hinsehen", ClientSelftest::lookAtFigure);
+        for (int i = 1; i <= 4; i++) {
+            idle(24);
+            act("hinsehen", ClientSelftest::lookAtFigure);
+            shot("32_probe_" + i);
+        }
+        figureGone("probe");
+        fov(70);
+
+        // Der stille Schreck
+        teleport(() -> site.front(20), 0f);
+        time(18000);
+        event("schreck", 1);
+        idle(110);
+        int[] seen = {0};
+        act("auf Bild warten", () -> onFrame = () -> {
+            if (figure() != null && seen[0] < 3) grab("33_schreck_" + ++seen[0]);
+        });
+        server("Truhe schliessen", 10, () -> List.copyOf(mind().scenes).forEach(s -> s.onAct(Routine.Act.CONTAINER_CLOSE, BlockPos.ZERO)));
+        waitFor("schreck", 10);
+        figureGone("schreck");
+        act("Bildwache aus", () -> onFrame = () -> {});
+        check("Schreck war zu sehen", () -> seen[0] > 0);
+    }
+
+    // ------------------------------------------------------------------ Karte, Kompass, Bett
+
+    private static void lies() {
+        stage(45);
+        time(6000);
+        teleport(() -> site.front(12), 0f);
+        server("Karte geben", 10, () -> {
+            ServerPlayer p = me();
+            p.setItemInHand(InteractionHand.MAIN_HAND, MapItem.create(p.serverLevel(), p.getBlockX(), p.getBlockZ(), (byte) 0, true, false));
+        });
+        act("auf die Karte sehen", () -> MC.player.setXRot(65f));
+        idle(80);
+        event("pfeil", 1);
+        waitFor("pfeil", 10);
+        idle(30);
+        check("Zwei Spielerpfeile auf der Karte", () -> arrows() == 2);
+        shot("40_karte_zweiter_pfeil");
+        ends("pfeil", 45);
+        idle(4);
+        check("Danach nur noch ein Pfeil", () -> arrows() == 1);
+
+        server("Kompass geben", 10, () -> {
+            ServerPlayer p = me();
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COMPASS));
+            mind().presence.force(PresenceState.FAR, p.position().add(-90, 0, 60));
+        });
+        act("geradeaus sehen", () -> {
+            MC.player.setXRot(10f);
+            MC.player.setYRot(0f);
+        });
+        idle(60);
+        float[] normal = {0};
+        act("Nadel merken", () -> normal[0] = needle());
+        shot("41_kompass_normal");
+        event("nadel", 1);
+        waitFor("nadel", 10);
+        idle(60);
+        shot("42_kompass_falsch");
+        check("Kompassnadel zeigt woandershin", () -> Math.abs(needle() - normal[0]) > 0.03f);
+        ends("nadel", 40);
+        idle(60);
+        check("Kompassnadel ist wieder normal", () -> Math.abs(Mth.positiveModulo(needle() - normal[0] + 0.5f, 1f) - 0.5f) < 0.03f);
+        server("Haende leeren", 10, () -> me().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+    }
+
+    private static int arrows() {
+        MapItemSavedData map = MapItem.getSavedData(MC.player.getMainHandItem(), MC.level);
+        int n = 0;
+        if (map != null) for (MapDecoration d : map.getDecorations()) if (d.getType() == MapDecoration.Type.PLAYER) n++;
+        return n;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static float needle() {
+        ItemStack stack = MC.player.getMainHandItem();
+        return ItemProperties.getProperty(Items.COMPASS, new ResourceLocation("angle")).call(stack, MC.level, MC.player, 0);
+    }
+
+    // ------------------------------------------------------------------ Nebel und Schwarzblende
+
+    private static void perception() {
+        teleport(() -> site.front(25), 0f);
+        time(12200);
+        shot("50_ohne_nebel");
+        act("Nebel im Zeitraffer", () -> ClientEffects.receive(new EffectMessage(EffectMessage.Effect.FOG, 900, 0.3f, Vec3.ZERO)));
+        step("Nebel wird dichter", 60, () -> ClientEffects.fog() < 0.45f);
+        shot("51_nebel");
+        act("Nebel beenden", () -> ClientEffects.receive(new EffectMessage(EffectMessage.Effect.FOG, 0, 1f, Vec3.ZERO)));
+        step("Nebel geht langsam zurueck", 90, () -> ClientEffects.fog() > 0.99f);
+        check("Nebel ist weg", () -> ClientEffects.fog() > 0.99f);
+
+        long[] clock = {0};
+        Vec3[] at = {null};
+        time(18000);
+        act("losgehen", () -> MC.options.keyUp.setDown(true));
+        idle(700);
+        act("stehen", () -> MC.options.keyUp.setDown(false));
+        act("Uhr merken", () -> {
+            clock[0] = MC.level.getDayTime();
+            at[0] = MC.player.position();
+        });
+        event("aussetzer", 1);
+        idle(45);
+        check("Bild ist schwarz und der Koerper gehorcht nicht", () -> ClientEffects.darkness(0f) > 0.99f && ClientEffects.frozen());
+        shot("52_aussetzer");
+        ends("aussetzer", 20);
+        idle(10);
+        check("Man sieht wieder", () -> ClientEffects.darkness(0f) == 0f && !ClientEffects.frozen());
+        check("Es ist Zeit vergangen", () -> MC.level.getDayTime() - clock[0] >= 600);
+        act("Strecke", () -> note("Aussetzer hat " + Math.round(MC.player.position().distanceTo(at[0])) + " Bloecke versetzt"));
+        shot("53_nach_dem_aussetzer");
+    }
+
+    // ------------------------------------------------------------------ Ton
+
+    private static List<Played> played(SoundEvent sound) {
+        return SOUNDS.stream().filter(p -> p.sound().getLocation().equals(sound.getLocation())).toList();
+    }
+
+    private static void playWorld(SoundEvent sound, SoundSource source, double distance) {
+        Vec3 p = MC.player.position().add(distance, 0, 0);
+        MC.getSoundManager().play(new SimpleSoundInstance(sound, source, 1f, 1f, SoundInstance.createUnseededRandom(), p.x, p.y, p.z));
+    }
+
+    private static void soundSystem() {
+        teleport(() -> site.front(25), 0f);
+        for (var r : List.of(ModRegistry.WHISPER, ModRegistry.VOICE, ModRegistry.BREATH, ModRegistry.KNOCK, ModRegistry.SCRATCH,
+                ModRegistry.CREAK, ModRegistry.RUSTLE, ModRegistry.PRESSURE, ModRegistry.BLACKOUT)) {
+            String name = r.getId().getPath();
+            act("Klang " + name, () -> {
+                SOUNDS.clear();
+                boolean head = name.equals("druck") || name.equals("aussetzer");
+                ClientSounds.receive(new WhisperMessage(r.getId(), head ? WhisperMessage.Where.HEAD : WhisperMessage.Where.WORLD,
+                        MC.player.position().add(4, 1, 0), 0.8f, 1f));
+            });
+            idle(4);
+            check("Klang laeuft wirklich: " + name, () -> played(r.get()).size() == 1 && MC.getSoundManager().isActive(played(r.get()).get(0).sound()));
+        }
+        act("Klopfen zwoelfmal", () -> {
+            SOUNDS.clear();
+            for (int i = 0; i < 12; i++) {
+                ClientSounds.receive(new WhisperMessage(ModRegistry.KNOCK.getId(), WhisperMessage.Where.WORLD, MC.player.position().add(3, 1, 0), 0.5f, 1f));
+            }
+        });
+        check("Nie zweimal dieselbe Aufnahme hintereinander", () -> {
+            List<Played> list = played(ModRegistry.KNOCK.get());
+            for (int i = 1; i < list.size(); i++) {
+                if (list.get(i).sound().getSound().getLocation().equals(list.get(i - 1).sound().getSound().getLocation())) return false;
+            }
+            return list.size() == 12;
+        });
+        idle(20);
+
+        // Stille: Tiere, Regen und Musik weg, Monster und eigene Schritte bleiben
+        act("Stille an", () -> {
+            SOUNDS.clear();
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.SILENCE, 200, 1f, Vec3.ZERO));
+            playWorld(SoundEvents.COW_AMBIENT, SoundSource.NEUTRAL, 5);
+            playWorld(SoundEvents.WEATHER_RAIN, SoundSource.WEATHER, 5);
+            playWorld(SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 12);
+            playWorld(SoundEvents.ZOMBIE_AMBIENT, SoundSource.HOSTILE, 5);
+            playWorld(SoundEvents.CREEPER_PRIMED, SoundSource.HOSTILE, 5);
+            playWorld(SoundEvents.GRASS_STEP, SoundSource.PLAYERS, 0);
+            playWorld(SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 3);
+        });
+        idle(2);
+        check("Stille: Kuh, Regen und ferne Bloecke sind nicht zu hoeren", () -> played(SoundEvents.COW_AMBIENT).isEmpty()
+                && played(SoundEvents.WEATHER_RAIN).isEmpty() && played(SoundEvents.STONE_BREAK).isEmpty());
+        check("Stille: Monster, eigene Schritte und eigene Truhe bleiben hoerbar", () -> played(SoundEvents.ZOMBIE_AMBIENT).size() == 1
+                && played(SoundEvents.CREEPER_PRIMED).size() == 1 && played(SoundEvents.GRASS_STEP).size() == 1 && played(SoundEvents.CHEST_OPEN).size() == 1);
+        act("Stille aus", () -> {
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.SILENCE, 0, 0f, Vec3.ZERO));
+            playWorld(SoundEvents.COW_AMBIENT, SoundSource.NEUTRAL, 5);
+        });
+        idle(2);
+        check("Danach ist die Kuh wieder da", () -> played(SoundEvents.COW_AMBIENT).size() == 1);
+
+        // Versatz: eigene Schritte kommen verzoegert von hinten
+        act("Versatz an und losgehen", () -> {
+            SOUNDS.clear();
+            MC.player.setYRot(0f);
+            ClientEffects.receive(new EffectMessage(EffectMessage.Effect.ECHO_STEPS, 160, 10f, Vec3.ZERO));
+            MC.options.keyUp.setDown(true);
+        });
+        idle(90);
+        act("stehen", () -> MC.options.keyUp.setDown(false));
+        idle(25);
+        act("Versatz pruefen", () -> {
+            List<Played> own = SOUNDS.stream().filter(p -> p.sound().getLocation().getPath().endsWith(".step")).toList();
+            long behind = own.stream().filter(p -> new Vec3(p.sound().getX(), p.sound().getY(), p.sound().getZ()).distanceTo(p.player()) > 1.2).count();
+            result(behind >= 4 && own.size() - behind >= 4, "Versatz: " + (own.size() - behind) + " eigene Schritte, " + behind + " von hinten");
+        });
+
+        // Anpassung an die Lautstaerke der Umgebung
+        float[] quiet = {0};
+        idle(100);
+        act("leise Umgebung", () -> {
+            quiet[0] = ClientSounds.noise();
+            for (int i = 0; i < 8; i++) playWorld(SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 2);
+        });
+        idle(1);
+        check("Tonsystem merkt, dass es lauter geworden ist", () -> ClientSounds.noise() > quiet[0] + 0.2f);
+        act("Ton-Info", () -> note("Tonsystem: " + MC.getSoundManager().getDebugString()));
+    }
+
+    // ------------------------------------------------------------------ Unter der Erde
+
+    private static void underground() {
+        server("Hoehle vorhanden?", 10, () -> {
+            if (cave == null) MC.execute(() -> result(false, "keine Hoehle gefunden"));
+        });
+        stage(45);
+        time(6000);
+        teleport(() -> cave == null ? site.front(20) : cave, 0f);
+        shot("60_hoehle");
+        act("Hoehle erkunden", () -> {
+            MC.options.keyUp.setDown(true);
+            onTick = () -> {
+                if (MC.level.getGameTime() % 30 == 0) MC.player.setYRot(MC.player.getYRot() + 70);
+                MC.options.keyJump.setDown(MC.player.horizontalCollision);
+            };
+        });
+        idle(500);
+        act("stehen bleiben", () -> {
+            onTick = () -> {};
+            MC.options.keyUp.setDown(false);
+            MC.options.keyJump.setDown(false);
+        });
+        long[] start = {0};
+        event("zimmer", 1);
+        act("Uhr", () -> start[0] = System.currentTimeMillis());
+        waitFor("zimmer", 130);
+        act("Zimmer", () -> {
+            BlockPos room = mind().arcs.room;
+            result(room != null, "Das Zimmer entsteht in einer echten Hoehle" + (room == null ? "" : " nach "
+                    + (System.currentTimeMillis() - start[0]) / 1000 + " s, " + Math.round(Math.sqrt(room.distToCenterSqr(MC.player.position()))) + " Bloecke entfernt"));
+        });
+        teleport(ClientSelftest::beforeTheDoor, 0f);
+        act("zur Tuer sehen", () -> {
+            if (mind().arcs.room != null) look(roomDoor().getCenter().add(0, 0.4, 0));
+        });
+        idle(10);
+        shot("61_zimmer_tuer_in_der_hoehle");
+        teleport(() -> mind().arcs.room == null ? site.front(20) : Vec3.atBottomCenterOf(mind().arcs.room.above()), 0f);
+        for (int i = 0; i < 2; i++) {
+            int n = i;
+            act("umsehen", () -> {
+                if (mind().arcs.room != null) {
+                    MC.player.setYRot(n * 180f + 40f);
+                    MC.player.setXRot(18f);
+                }
+            });
+            shot("62_zimmer_innen_" + (i + 1));
+        }
+
+        // Das Nest
+        teleport(() -> site.front(30), 0f);
+        server("Verlorenes", 10, () -> {
+            mind().lost.add(new ItemStack(Items.IRON_SWORD));
+            mind().habits.doors = 41;
+            mind().habits.containers = 63;
+            mind().habits.lookBehinds = 7;
+            mind().habits.secondsStill = 1500;
+            mind().habits.nights = 5;
+        });
+        event("nest", 1);
+        waitFor("nest", 120);
+        ItemStack[] book = {ItemStack.EMPTY};
+        teleport(() -> mind().arcs.nest == null ? site.front(20) : Vec3.atBottomCenterOf(mind().arcs.nest), 0f);
+        server("Buch holen", 10, () -> {
+            if (mind().arcs.nest != null && server().overworld().getBlockEntity(mind().arcs.nest.offset(-1, 0, -1)) instanceof BarrelBlockEntity box) {
+                book[0] = box.getItem(13).copy();
+            }
+        });
+        for (int i = 0; i < 2; i++) {
+            int n = i;
+            act("umsehen", () -> {
+                MC.player.setYRot(n * 180f);
+                MC.player.setXRot(5f);
+            });
+            shot("63_nest_" + (i + 1));
+        }
+        for (int page = 0; page < 5; page++) {
+            int n = page;
+            act("Buch lesen", () -> {
+                BookViewScreen screen = new BookViewScreen(new BookViewScreen.WrittenBookAccess(book[0]));
+                MC.setScreen(screen);
+                screen.setPage(n);
+            });
+            shot("64_buch_seite_" + (page + 1));
+        }
+        act("Buch zu", () -> MC.setScreen(null));
+        check("Nest enthaelt das Buch", () -> book[0].is(Items.WRITTEN_BOOK));
+    }
+
+    private static BlockPos roomDoor() {
+        BlockPos room = mind().arcs.room;
+        BlockPos best = room;
+        double far = -1;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int i = 5; i <= 11; i++) {
+                BlockPos p = room.relative(d, i);
+                if (server().overworld().getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.DoorBlock && i > far) {
+                    far = i;
+                    best = p;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static Vec3 beforeTheDoor() {
+        BlockPos room = mind().arcs.room;
+        if (room == null) return site.front(20);
+        BlockPos door = roomDoor();
+        Vec3 out = door.getCenter().subtract(room.getCenter()).multiply(1, 0, 1).normalize();
+        BlockPos p = door;
+        for (int i = 1; i <= 4; i++) {
+            BlockPos q = BlockPos.containing(door.getCenter().add(out.scale(i)));
+            if (!Spots.standable(server().overworld(), q)) break;
+            p = q;
+        }
+        return Vec3.atBottomCenterOf(p);
+    }
+
+    // ------------------------------------------------------------------ Fuenf Minuten von selbst
+
+    private static void everydayLife() {
+        Map<String, Integer> happened = new TreeMap<>();
+        PlayerMind.LogEntry[] last = {null};
+        double[] sum = {0, 0, 0};
+        server("Alles auf Alltag", 20, () -> {
+            MinecraftServer s = server();
+            s.setDifficulty(Difficulty.NORMAL, true);
+            s.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true, s);
+            s.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(true, s);
+            s.overworld().setDayTime(11000);
+            PlayerMind m = mind();
+            m.stopScenes();
+            m.pausedUntil = 0;
+            m.nextBeat = 0;
+            m.imitation = 40;
+            m.tension.restore(0, false);
+            Settings.set(Config.FREQUENCY, 5.0);
+            Settings.set(Config.GRACE_MINUTES, 0);
+            HorrorDirector.takeWorstMicros();
+        });
+        teleport(() -> forest, 0f);
+        act("von selbst laufen", () -> onTick = () -> {
+            if (MC.screen instanceof DeathScreen) {
+                MC.player.respawn();
+                MC.setScreen(null);
+                return;
+            }
+            long t = MC.level.getGameTime();
+            if (t % 60 == 0) MC.player.setYRot(MC.player.getYRot() + (t / 60 * 77 % 120) - 60);
+            boolean walk = t % 400 < 300;
+            MC.options.keyUp.setDown(walk);
+            MC.options.keyJump.setDown(walk && (MC.player.horizontalCollision || MC.player.isInWater()));
+            sum[0] += MC.getFps();
+            sum[1] += server().getAverageTickTime();
+            sum[2]++;
+            List<PlayerMind.LogEntry> log = List.copyOf(mind().log);
+            for (int i = log.indexOf(last[0]) + 1; i < log.size(); i++) {
+                last[0] = log.get(i);
+                if (Events.byId(last[0].event()) != null) happened.merge(last[0].event(), 1, Integer::sum);
+            }
+        });
+        idle(6000);
+        shot("70_alltag");
+        act("anhalten", () -> {
+            onTick = () -> {};
+            MC.options.keyUp.setDown(false);
+            MC.options.keyJump.setDown(false);
+            note("Alltag in der echten Welt: " + happened);
+            note(String.format("Bilder pro Sekunde (Software-Grafik) %.1f, Server %.2f ms pro Tick, davon Regie %.0f us, laengster Regie-Tick %.0f us",
+                    sum[0] / sum[2], sum[1] / sum[2], HorrorDirector.averageMicros(), HorrorDirector.takeWorstMicros()));
+        });
+        check("Von selbst sind Ereignisse passiert", () -> happened.size() >= 2);
+        check("Keine Szene ist abgestuerzt", () -> HorrorDirector.errors() == 0);
+        server("aufraeumen", 20, () -> List.copyOf(mind().scenes).forEach(Scene::close));
+        act("Befehl im echten Client", () -> MC.player.connection.sendCommand("einerzuviel status"));
+        idle(20);
+        shot("71_status");
+        act("Welt verlassen", () -> {
+            MC.level.disconnect();
+            MC.clearLevel();
+        });
+        step("Welt gespeichert", 120, () -> MC.getSingleplayerServer() == null);
+        check("Weltdaten der Mod sind gespeichert", () -> Files.exists(Path.of("saves/selbsttest/data/einerzuviel.dat")));
+        check("Nach dem Verlassen ist alles zurueckgesetzt", () -> ClientEffects.fog() == 1f && ClientEffects.darkness(0f) == 0f);
+    }
+}

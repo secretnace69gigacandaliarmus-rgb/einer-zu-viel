@@ -8,7 +8,7 @@ package de.nacedev.einerzuviel.core.logic;
 public final class Pacing {
     private Pacing() {}
 
-    private static final int[] MEDIAN_SECONDS = {400, 380, 340, 320};
+    private static final int[] MEDIAN_SECONDS = {450, 390, 345, 325};
     private static final double SPREAD = 0.55;
 
     public static int nextDelayTicks(Dice dice, int stage, boolean night, boolean alone, float buildUp, float frequency) {

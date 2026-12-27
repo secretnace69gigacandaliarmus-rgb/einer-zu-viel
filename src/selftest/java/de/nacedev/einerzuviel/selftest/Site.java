@@ -1,5 +1,6 @@
 package de.nacedev.einerzuviel.selftest;
 
+import de.nacedev.einerzuviel.core.PlayerMind;
 import de.nacedev.einerzuviel.memory.HomeMemory;
 import de.nacedev.einerzuviel.memory.Routine;
 import de.nacedev.einerzuviel.memory.RoutineRecorder;
@@ -135,22 +136,30 @@ final class Site {
 
     /** Das Wesen kennt Haus, Tuer und Truhe schon. */
     void known(Run run) {
+        known(run.mind);
+    }
+
+    void known(PlayerMind mind) {
         long now = level.getGameTime();
-        run.mind.home.use(HomeMemory.Kind.BED, bed(), now);
-        run.mind.home.use(HomeMemory.Kind.DOOR, door(), now);
-        run.mind.home.use(HomeMemory.Kind.CONTAINER, chest(), now);
+        mind.home.use(HomeMemory.Kind.BED, bed(), now);
+        mind.home.use(HomeMemory.Kind.DOOR, door(), now);
+        mind.home.use(HomeMemory.Kind.CONTAINER, chest(), now);
     }
 
     /** Eine Runde durchs Haus, aufgezeichnet mit dem echten Rekorder: Bett, Truhe, Tuer. */
     void routine(Run run) {
-        ServerPlayer p = run.fake.player;
-        Vec3 before = p.position();
-        float yaw = p.getYRot();
+        Vec3 before = run.fake.player.position();
+        float yaw = run.fake.player.getYRot();
+        run.mind.routines.add(record(run.fake.player));
+        run.fake.put(before, yaw);
+    }
+
+    /** Der Spieler steht danach irgendwo im Haus und muss zurueckgesetzt werden. */
+    Routine record(ServerPlayer p) {
         RoutineRecorder recorder = new RoutineRecorder();
         Vec3[] points = {spot(3.5, 0, 2.5), spot(5.5, 0, 2.5), spot(5.5, 0, 5.5), spot(4.5, 0, 7.4), spot(3.5, 0, 5.5), spot(3.5, 0, 2.5)};
         Vec3 pos = points[0];
         long t = 0;
-        Routine result = null;
         for (int i = 1; i < points.length; i++) {
             while (pos.distanceTo(points[i]) > 0.15) {
                 pos = pos.add(points[i].subtract(pos).normalize().scale(0.12));
@@ -165,9 +174,8 @@ final class Site {
             if (i == 3) recorder.act(Routine.Act.DOOR_OPEN, door());
             if (i == 4) recorder.act(Routine.Act.DOOR_CLOSE, door());
         }
-        result = recorder.finish();
-        run.fake.put(before, yaw);
+        Routine result = recorder.finish();
         if (result == null) throw new IllegalStateException("Der Rekorder hat die Runde verworfen");
-        run.mind.routines.add(result);
+        return result;
     }
 }
