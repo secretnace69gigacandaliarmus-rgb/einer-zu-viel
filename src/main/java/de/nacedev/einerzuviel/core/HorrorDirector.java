@@ -35,6 +35,12 @@ public final class HorrorDirector {
 
     private static double averageNanos;
     private static long worstNanos;
+    private static int errors;
+
+    /** Wie viele Szenen wegen eines Programmfehlers beendet werden mussten. Soll immer 0 sein. */
+    public static int errors() {
+        return errors;
+    }
 
     /** Gleitender Mittelwert der Rechenzeit pro Server-Tick in Mikrosekunden, fuer alle Spieler zusammen. */
     public static double averageMicros() {
@@ -148,6 +154,7 @@ public final class HorrorDirector {
                 }
                 if (!s.isDone()) s.run();
             } catch (RuntimeException e) {
+                errors++;
                 EinerZuViel.LOGGER.error("Ereignis {} wurde wegen eines Fehlers beendet", s.event().id(), e);
                 s.close();
             }
@@ -241,6 +248,7 @@ public final class HorrorDirector {
             scene.close();
             return scene.problem() == null ? "not_here" : scene.problem();
         } catch (RuntimeException e) {
+            errors++;
             EinerZuViel.LOGGER.error("Ereignis {} konnte nicht starten", event.id(), e);
             if (scene != null) scene.close();
             return "error";

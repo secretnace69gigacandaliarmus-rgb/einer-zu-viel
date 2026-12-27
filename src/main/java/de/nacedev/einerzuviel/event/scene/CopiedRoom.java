@@ -3,10 +3,12 @@ package de.nacedev.einerzuviel.event.scene;
 import de.nacedev.einerzuviel.core.Ctx;
 import de.nacedev.einerzuviel.core.logic.PresenceState;
 import de.nacedev.einerzuviel.event.Scene;
+import de.nacedev.einerzuviel.memory.Trail;
 import de.nacedev.einerzuviel.presence.Spots;
 import de.nacedev.einerzuviel.util.WorldGuard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -17,17 +19,20 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.Tags;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Das eigene Schlafzimmer liegt noch einmal im Berg, mit einem kurzen Gang zur naechsten Hoehle. Es stimmt fast.
- * Gesucht wird ueber mehrere Ticks verteilt, gebaut nur in massivem natuerlichem Gestein.
+ * Das eigene Schlafzimmer liegt noch einmal im Berg. Die Tuer dazu steht in einer Hoehlenwand, an der der Spieler
+ * schon vorbeigegangen ist, dahinter ein kurzer Gang. Es stimmt fast. Gesucht wird ueber viele Ticks verteilt,
+ * gebaut nur in massivem natuerlichem Gestein und nur ausser Sicht.
  */
 public final class CopiedRoom extends Scene {
-    private static final int SEARCH_TICKS = 260;
+    private static final int SEARCH_TICKS = 2400;
     private static final int TRIES_PER_TICK = 2;
-    private static final int MAX_TUNNEL = 12;
+    private static final int MAX_TUNNEL = 6;
+    private static final int CAVE_WIDTH = 6;
 
     private BlockState[] cells;
 
@@ -55,10 +60,11 @@ public final class CopiedRoom extends Scene {
             return;
         }
         for (int i = 0; i < TRIES_PER_TICK; i++) {
-            float a = dice.between(0f, 6.283f);
-            float d = dice.between(20f, 58f);
-            BlockPos center = BlockPos.containing(player.getX() + Math.cos(a) * d, player.getY() + dice.between(-14, 12), player.getZ() + Math.sin(a) * d);
-            if (tryAt(center)) {
+            BlockPos floor = caveFloor();
+            if (floor == null) continue;
+            Direction in = Direction.from2DDataValue(dice.between(0, 3));
+            BlockPos center = behindWall(floor, in, dice.between(2, MAX_TUNNEL));
+            if (center != null && tryAt(center, in.getOpposite())) {
                 mind.arcs.room = center;
                 mind.presence.force(PresenceState.BELOW, Vec3.atCenterOf(center));
                 trigger();
@@ -66,6 +72,35 @@ public final class CopiedRoom extends Scene {
                 return;
             }
         }
+    }
+
+    /** Eine Stelle in der Hoehle: am liebsten eine, an der der Spieler vorhin war, sonst eine in der Naehe. */
+    @Nullable
+    private BlockPos caveFloor() {
+        List<Trail.Step> steps = new ArrayList<>();
+        for (Trail.Step s : mind.trail.stepsOldestFirst()) {
+            if (level.getGameTime() - s.tick() > 200 && s.pos().distanceTo(player.position()) > 12) steps.add(s);
+        }
+        if (!steps.isEmpty() && dice.chance(0.8f)) {
+            return BlockPos.containing(steps.get(dice.between(0, steps.size() - 1)).pos().add(0, 0.1, 0));
+        }
+        float a = dice.between(0f, 6.283f);
+        float d = dice.between(14f, 48f);
+        return Spots.nearestFloor(level, Mth.floor(player.getX() + Math.cos(a) * d), player.getBlockY() + dice.between(-6, 6),
+                Mth.floor(player.getZ() + Math.sin(a) * d));
+    }
+
+    /** Mittelpunkt eines Raums, dessen Gang an der naechsten Wand in dieser Richtung beginnt. */
+    @Nullable
+    private BlockPos behindWall(BlockPos floor, Direction in, int length) {
+        BlockPos p = floor;
+        for (int i = 0; i < CAVE_WIDTH; i++) {
+            if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir()) {
+                return i == 0 ? null : p.relative(in, RoomTemplate.R + length);
+            }
+            p = p.relative(in);
+        }
+        return null;
     }
 
     /** Massiver Fels. Erze sind erlaubt, werden aber nie ersetzt. */
@@ -87,8 +122,10 @@ public final class CopiedRoom extends Scene {
         return false;
     }
 
-    private boolean tryAt(BlockPos center) {
+    private boolean tryAt(BlockPos center, Direction out) {
         if (!WorldGuard.loaded(level, center) || level.canSeeSky(center.above(6))) return false;
+        List<BlockPos> tunnel = tunnel(center, out);
+        if (tunnel == null) return false;
         int r = RoomTemplate.R + 1;
         // grobes Raster zuerst, das verwirft die meisten Plaetze billig
         for (int step : new int[]{3, 1}) {
@@ -101,23 +138,18 @@ public final class CopiedRoom extends Scene {
             }
         }
         if (oreInside(center)) return false;
-        int offset = dice.between(0, 3);
-        for (int i = 0; i < 4; i++) {
-            Direction out = Direction.from2DDataValue((offset + i) % 4);
-            List<BlockPos> tunnel = tunnel(center, out);
-            if (tunnel == null) continue;
-            BlockPos mouth = tunnel.get(tunnel.size() - 1);
-            if (!WorldGuard.unseen(level, center) || !WorldGuard.unseen(level, mouth)) return false;
-            build(center, out, tunnel);
-            return true;
-        }
-        return false;
+        BlockPos mouth = tunnel.get(tunnel.size() - 1);
+        if (mouth.closerToCenterThan(player.position(), 10) || !WorldGuard.unseen(level, center)
+                || !WorldGuard.unseen(level, mouth) || !WorldGuard.unseen(level, mouth.above())) return false;
+        build(center, out, tunnel);
+        return true;
     }
 
     /** Gang vom Raumrand bis zu einem begehbaren Hohlraum, sonst null. */
+    @Nullable
     private List<BlockPos> tunnel(BlockPos center, Direction out) {
         List<BlockPos> cells = new ArrayList<>();
-        for (int i = RoomTemplate.R + 1; i <= RoomTemplate.R + MAX_TUNNEL; i++) {
+        for (int i = RoomTemplate.R + 1; i <= RoomTemplate.R + MAX_TUNNEL + 1; i++) {
             BlockPos p = center.relative(out, i);
             if (!WorldGuard.loaded(level, p)) return null;
             if (level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir()) {

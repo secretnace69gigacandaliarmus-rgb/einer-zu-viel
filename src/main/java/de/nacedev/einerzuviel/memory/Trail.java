@@ -125,4 +125,8 @@ public final class Trail {
     public Iterable<Sample> samplesOldestFirst() {
         return samples;
     }
+
+    public Iterable<Step> stepsOldestFirst() {
+        return steps;
+    }
 }
