@@ -185,7 +185,7 @@ public final class SightScenes {
 
         @Override
         protected String place() {
-            Vec3 pos = Spots.open(player, 8, 16, 31, 42, true, dice);
+            Vec3 pos = Spots.open(player, 8, 16, 31, 42, Spots.Visible.HEAD, dice);
             if (pos == null) return "no_corner";
             show(pos, PresenceState.FOLLOWS);
             trigger();
@@ -220,7 +220,7 @@ public final class SightScenes {
         @Override
         protected String place() {
             pos = Spots.ridge(player, 45, 110, dice);
-            if (pos == null) pos = Spots.open(player, 42, 76, 8, 55, true, dice);
+            if (pos == null) pos = Spots.open(player, 42, 76, 8, 55, Spots.Visible.HEAD, dice);
             if (pos == null) return "no_ridge";
             patience = dice.between(60, 130);
             show(pos, PresenceState.WATCHES);
@@ -278,7 +278,7 @@ public final class SightScenes {
 
         @Override
         protected String place() {
-            pos = Spots.open(player, 22, 40, 6, 42, true, dice);
+            pos = Spots.open(player, 22, 40, 6, 42, Spots.Visible.WHOLE, dice);
             if (pos == null) return "no_open";
             delay = mind.stage() >= 4 ? 4 : 13;
             length = dice.between(400, 900);

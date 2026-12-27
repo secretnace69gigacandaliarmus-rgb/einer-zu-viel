@@ -294,7 +294,7 @@ public final class SoundScenes {
             sound = known.get(dice.between(0, known.size() - 1));
             Vec3 there = mind.presence.position();
             double d = there == null ? 0 : there.distanceTo(player.position());
-            pos = d >= 16 && d <= 34 ? there : Spots.open(player, 18, 30, 60, 170, false, dice);
+            pos = d >= 16 && d <= 34 ? there : Spots.open(player, 18, 30, 60, 170, Spots.Visible.NOTHING, dice);
             if (pos == null) return cannot("no_spot");
             mind.presence.force(PresenceState.WATCHES, pos);
             calls = dice.between(1, 2);

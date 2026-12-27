@@ -155,9 +155,12 @@ public final class Spots {
 
     // ------------------------------------------------------------------ Freies Gelaende
 
+    /** Wie viel von der Gestalt der Spieler von seinem Platz aus sehen koennen muss. */
+    public enum Visible { NOTHING, HEAD, WHOLE }
+
     /** Offene Stelle in einem bestimmten Winkel neben der Blickmitte. */
     @Nullable
-    public static Vec3 open(ServerPlayer player, double min, double max, float minAngle, float maxAngle, boolean mustSee, Dice dice) {
+    public static Vec3 open(ServerPlayer player, double min, double max, float minAngle, float maxAngle, Visible visible, Dice dice) {
         ServerLevel level = player.serverLevel();
         for (int i = 0; i < 40; i++) {
             float off = dice.between(minAngle, maxAngle) * (dice.chance(0.5f) ? 1 : -1);
@@ -169,7 +172,8 @@ public final class Spots {
             if (feet == null) continue;
             Vec3 spot = feet(feet);
             if (!alive(level, spot)) continue;
-            if (mustSee && !Sight.clear(level, player.getEyePosition(), spot.add(0, 1.6, 0), player)) continue;
+            if (visible != Visible.NOTHING && !Sight.clear(level, player.getEyePosition(), spot.add(0, 1.6, 0), player)) continue;
+            if (visible == Visible.WHOLE && !Sight.clear(level, player.getEyePosition(), spot.add(0, 0.3, 0), player)) continue;
             return spot;
         }
         return null;

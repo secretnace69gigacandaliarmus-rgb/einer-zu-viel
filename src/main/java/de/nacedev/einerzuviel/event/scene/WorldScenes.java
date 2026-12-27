@@ -65,7 +65,7 @@ public final class WorldScenes {
             Vec3 there = mind.presence.position();
             double d = there == null ? 0 : there.distanceTo(player.position());
             if (there == null || d < 7 || d > 90) {
-                there = Spots.open(player, 16, 30, 40, 180, false, dice);
+                there = Spots.open(player, 16, 30, 40, 180, Spots.Visible.NOTHING, dice);
                 if (there == null) return cannot("no_spot");
                 mind.presence.force(PresenceState.WATCHES, there);
             }

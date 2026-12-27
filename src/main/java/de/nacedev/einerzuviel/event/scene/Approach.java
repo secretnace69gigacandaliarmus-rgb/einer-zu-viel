@@ -48,7 +48,7 @@ public final class Approach extends Scene {
     protected boolean start() {
         Trail.Step step = mind.trail.behind(18);
         if (step != null && step.pos().distanceTo(player.position()) > 11) pos = step.pos();
-        else pos = Spots.open(player, 14, 20, 125, 180, false, dice);
+        else pos = Spots.open(player, 14, 20, 125, 180, Spots.Visible.NOTHING, dice);
         if (pos == null) return cannot("nothing_behind");
         hesitate = 70;
         Net.effect(player, EffectMessage.Effect.SILENCE, MAX_AGE + 40, 1f);

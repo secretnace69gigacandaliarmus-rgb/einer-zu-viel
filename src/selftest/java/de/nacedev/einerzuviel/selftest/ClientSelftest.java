@@ -453,8 +453,9 @@ public final class ClientSelftest {
             surface(level, 184, -290);
             if (!dry(level, ground)) ground = flat(level, forest == null ? spawn : BlockPos.containing(forest));
             site = new Site(level, ground);
-            site.fill(ground.offset(-6, -1, -6), ground.offset(14, -1, 34), Blocks.GRASS_BLOCK.defaultBlockState());
-            site.fill(ground.offset(-6, 0, -6), ground.offset(14, 14, 34), Blocks.AIR.defaultBlockState());
+            // Eine lange Wiese vor dem Haus: Der Gruss braucht freie Sicht auf 22 bis 40 Bloecke.
+            site.fill(ground.offset(-6, -1, -6), ground.offset(14, -1, 54), Blocks.GRASS_BLOCK.defaultBlockState());
+            site.fill(ground.offset(-6, 0, -6), ground.offset(14, 18, 54), Blocks.AIR.defaultBlockState());
             site.house();
             site.frame();
             site.armorStand();
@@ -607,9 +608,9 @@ public final class ClientSelftest {
                     p.setYRot(k * 60f);
                     all[0]++;
                     if (Spots.tree(p, 16, 38, dice) != null) hits[0]++;
-                    if (Spots.ridge(p, 45, 110, dice) != null || Spots.open(p, 42, 76, 8, 55, true, dice) != null) hits[1]++;
-                    if (Spots.open(p, 22, 40, 6, 42, true, dice) != null) hits[2]++;
-                    if (Spots.open(p, 8, 16, 31, 42, true, dice) != null) hits[3]++;
+                    if (Spots.ridge(p, 45, 110, dice) != null || Spots.open(p, 42, 76, 8, 55, Spots.Visible.HEAD, dice) != null) hits[1]++;
+                    if (Spots.open(p, 22, 40, 6, 42, Spots.Visible.WHOLE, dice) != null) hits[2]++;
+                    if (Spots.open(p, 8, 16, 31, 42, Spots.Visible.HEAD, dice) != null) hits[3]++;
                 }
             });
         }
@@ -667,7 +668,7 @@ public final class ClientSelftest {
             act("noch einmal ducken", () -> MC.options.keyShift.setDown(true));
             idle(8);
             act("aufstehen", () -> MC.options.keyShift.setDown(false));
-            idle(4);
+            STEPS.add(new Step("auf die Antwort warten", 5, false, () -> mind().habits.greetings >= phase - 2));
             check("Gruss erkannt (Phase " + phase + ")", () -> mind().habits.greetings >= phase - 2);
             act("Blick loslassen", () -> onTick = () -> {});
             fov(70);
