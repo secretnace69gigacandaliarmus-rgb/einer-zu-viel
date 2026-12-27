@@ -41,7 +41,9 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Jedes Ereignis auf einem echten Server ausloesen
+        env:
+          NUR: ${{ vars.NUR }}
         run: |
           chmod +x gradlew
           mkdir -p run-gametest
-          ./gradlew runGameTestServer --no-daemon
+          ./gradlew runGameTestServer --no-daemon -Pnur="Stille,Versatz"

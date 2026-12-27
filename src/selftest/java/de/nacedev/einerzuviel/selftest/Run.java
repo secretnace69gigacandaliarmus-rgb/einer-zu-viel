@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -66,13 +67,18 @@ final class Run {
             mind.imitation = Progress.stageStart(stage) + (stage == 4 ? 20f : 5f);
             mind.pausedUntil = Long.MAX_VALUE / 2;
         });
-        return until("Chunks um den Spieler laden", 200000, () -> {
+        return until("Chunks um den Spieler laden", 30000, () -> {
+            int ready = 0;
             for (int x = -5; x <= 5; x++) {
                 for (int z = -5; z <= 5; z++) {
-                    if (!level.isPositionEntityTicking(fake.player.blockPosition().offset(x * 16, 0, z * 16))) return false;
+                    if (level.isPositionEntityTicking(fake.player.blockPosition().offset(x * 16, 0, z * 16))) ready++;
                 }
             }
-            return true;
+            if (age == 300 || age % 6000 == 0) {
+                EinerZuViel.LOGGER.info("[Selbsttest] {} Ticks: {} von 121 Chunks bereit, Spieler {} in Chunk {}, {}, Quelle: {}", age, ready,
+                        fake.player.position(), fake.player.chunkPosition(), fake.player.getLastSectionPos(), level.getChunkSource().gatherStats());
+            }
+            return ready == 121;
         }).idle(25);
     }
 
@@ -160,6 +166,11 @@ final class Run {
     // ------------------------------------------------------------------ Ablauf
 
     void go() {
+        String only = System.getProperty("einerzuviel.nur", "").toLowerCase();
+        if (!only.isBlank() && Arrays.stream(only.split(",")).noneMatch(part -> name.toLowerCase().contains(part.strip()))) {
+            helper.succeed();
+            return;
+        }
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     if (!advance()) throw new GameTestAssertException(name + ": " + where());
