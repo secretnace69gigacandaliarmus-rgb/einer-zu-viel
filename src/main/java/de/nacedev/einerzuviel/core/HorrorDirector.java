@@ -190,7 +190,7 @@ public final class HorrorDirector {
         for (int i = 0; i < ATTEMPTS && !possible.isEmpty(); i++) {
             HorrorEvent e = choose(c, possible);
             if (e == null) break;
-            if (launch(c, e) == null) {
+            if (launch(c, e, false) == null) {
                 schedule(c);
                 Scene started = mind.scenes.get(mind.scenes.size() - 1);
                 if (started.isArmed()) {
@@ -236,13 +236,18 @@ public final class HorrorDirector {
                 mind.tension.buildUp(), Config.FREQUENCY.get().floatValue());
     }
 
-    /** Startet ein Ereignis. @return null bei Erfolg, sonst der Grund als Schluessel (reason.einerzuviel.*) */
+    /** Startet ein Ereignis sofort (Befehl, Folge einer Szene). @return null bei Erfolg, sonst der Grund als Schluessel (reason.einerzuviel.*) */
     @Nullable
     public static String launch(Ctx c, HorrorEvent event) {
+        return launch(c, event, true);
+    }
+
+    @Nullable
+    private static String launch(Ctx c, HorrorEvent event, boolean onDemand) {
         Scene scene = null;
         try {
             scene = event.scene().apply(c);
-            if (scene.begin(event)) {
+            if (scene.begin(event, onDemand)) {
                 c.mind().scenes.add(scene);
                 return null;
             }

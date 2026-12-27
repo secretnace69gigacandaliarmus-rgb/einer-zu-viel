@@ -48,6 +48,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -768,7 +770,7 @@ public final class ClientSelftest {
     // ------------------------------------------------------------------ Nebel und Schwarzblende
 
     private static void perception() {
-        teleport(() -> site.front(25), 0f);
+        teleport(() -> hills, 0f);
         time(12200);
         shot("50_ohne_nebel");
         act("Nebel im Zeitraffer", () -> ClientEffects.receive(new EffectMessage(EffectMessage.Effect.FOG, 900, 0.3f, Vec3.ZERO)));
@@ -781,9 +783,18 @@ public final class ClientSelftest {
         long[] clock = {0};
         Vec3[] at = {null};
         time(18000);
-        act("losgehen", () -> walking = true);
-        idle(700);
-        act("stehen", () -> walking = false);
+        teleport(() -> site.front(2), 0f);
+        // Zweimal hin und her, damit eine Spur entsteht
+        for (int i = 0; i < 6; i++) {
+            float yaw = i % 2 == 0 ? 0f : 180f;
+            act("losgehen", () -> {
+                MC.player.setYRot(yaw);
+                walking = true;
+            });
+            idle(90);
+            act("stehen", () -> walking = false);
+            idle(30);
+        }
         act("Uhr merken", () -> {
             clock[0] = MC.level.getDayTime();
             at[0] = MC.player.position();
@@ -812,7 +823,8 @@ public final class ClientSelftest {
     }
 
     private static void soundSystem() {
-        teleport(() -> site.front(25), 0f);
+        time(6000);
+        teleport(() -> site.front(2), 0f);
         for (var r : List.of(ModRegistry.WHISPER, ModRegistry.VOICE, ModRegistry.BREATH, ModRegistry.KNOCK, ModRegistry.SCRATCH,
                 ModRegistry.CREAK, ModRegistry.RUSTLE, ModRegistry.PRESSURE, ModRegistry.BLACKOUT)) {
             String name = r.getId().getPath();
@@ -875,7 +887,8 @@ public final class ClientSelftest {
         act("stehen", () -> walking = false);
         idle(25);
         act("Versatz pruefen", () -> {
-            List<Played> own = SOUNDS.stream().filter(p -> p.sound().getLocation().getPath().endsWith(".step")).toList();
+            List<Played> own = SOUNDS.stream().filter(p -> p.sound().getLocation().getPath().startsWith("block.")
+                    && p.sound().getLocation().getPath().endsWith(".step") && p.sound().getSource() == SoundSource.PLAYERS).toList();
             long behind = own.stream().filter(p -> new Vec3(p.sound().getX(), p.sound().getY(), p.sound().getZ()).distanceTo(p.player()) > 1.2).count();
             result(behind >= 4 && own.size() - behind >= 4, "Versatz: " + (own.size() - behind) + " eigene Schritte, " + behind + " von hinten");
         });
@@ -925,12 +938,14 @@ public final class ClientSelftest {
             result(room != null, "Das Zimmer entsteht in einer echten Hoehle" + (room == null ? "" : " nach "
                     + (System.currentTimeMillis() - start[0]) / 1000 + " s, " + Math.round(Math.sqrt(room.distToCenterSqr(MC.player.position()))) + " Bloecke entfernt"));
         });
+        server("Nachtsicht fuer das Bild", 10, () -> me().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1200, 0, false, false)));
         teleport(ClientSelftest::beforeTheDoor, 0f);
         act("zur Tuer sehen", () -> {
             if (mind().arcs.room != null) look(roomDoor().getCenter().add(0, 0.4, 0));
         });
         idle(10);
         shot("61_zimmer_tuer_in_der_hoehle");
+        server("Nachtsicht aus", 10, () -> me().removeAllEffects());
         teleport(() -> mind().arcs.room == null ? site.front(20) : Vec3.atBottomCenterOf(mind().arcs.room.above()), 0f);
         for (int i = 0; i < 4; i++) {
             int n = i;
@@ -1019,6 +1034,10 @@ public final class ClientSelftest {
 
     private static void everydayLife() {
         Map<String, Integer> happened = new TreeMap<>();
+        Map<String, Integer> places = new TreeMap<>();
+        Map<String, Integer> states = new TreeMap<>();
+        int[] danger = {0};
+        int[] stuck = {0};
         PlayerMind.LogEntry[] last = {null};
         double[] sum = {0, 0, 0};
         server("Alles auf Alltag", 20, () -> {
@@ -1026,7 +1045,9 @@ public final class ClientSelftest {
             s.setDifficulty(Difficulty.NORMAL, true);
             s.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true, s);
             s.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(true, s);
-            s.overworld().setDayTime(11000);
+            me().getAbilities().invulnerable = false;
+            me().onUpdateAbilities();
+            s.overworld().setDayTime(6000);
             PlayerMind m = mind();
             m.stopScenes();
             m.pausedUntil = 0;
@@ -1038,7 +1059,7 @@ public final class ClientSelftest {
             Settings.set(Config.GRACE_MINUTES, 0);
             HorrorDirector.takeWorstMicros();
         });
-        teleport(() -> forest, 0f);
+        teleport(() -> hills, 0f);
         act("von selbst laufen", () -> onTick = () -> {
             if (MC.screen instanceof DeathScreen) {
                 MC.player.respawn();
@@ -1048,6 +1069,17 @@ public final class ClientSelftest {
             long t = MC.level.getGameTime();
             if (t % 60 == 0) MC.player.setYRot(MC.player.getYRot() + (t / 60 * 77 % 120) - 60);
             boolean walk = t % 400 < 300;
+            stuck[0] = walk && MC.player.getDeltaMovement().horizontalDistanceSqr() < 0.0004 ? stuck[0] + 1 : 0;
+            if (stuck[0] > 30) {
+                stuck[0] = 0;
+                MC.player.setYRot(MC.player.getYRot() + 130);
+            }
+            if (t % 20 == 0) {
+                Snapshot now = mind().snapshot;
+                places.merge(now.place() + (now.night() ? " nachts" : ""), 1, Integer::sum);
+                states.merge(mind().presence.state().name(), 1, Integer::sum);
+                if (now.danger()) danger[0]++;
+            }
             walking = walk;
             jumping = walk && (MC.player.horizontalCollision || MC.player.isInWater());
             sum[0] += MC.getFps();
@@ -1059,13 +1091,14 @@ public final class ClientSelftest {
                 if (Events.byId(last[0].event()) != null) happened.merge(last[0].event(), 1, Integer::sum);
             }
         });
-        idle(6000);
+        for (int i = 0; i < 5; i++) idle(2300);
         shot("70_alltag");
         act("anhalten", () -> {
             onTick = () -> {};
             walking = false;
             jumping = false;
-            note("Alltag in der echten Welt: " + happened);
+            note("Alltag in der echten Welt (" + Math.round(sum[2] / 20) + " s, fuenffache Haeufigkeit): " + happened);
+            note("Orte in Sekunden " + places + ", Wesen " + states + ", in Gefahr " + danger[0] + " s");
             note(String.format("Bilder pro Sekunde (Software-Grafik) %.1f, Server %.2f ms pro Tick, davon Regie %.0f us, laengster Regie-Tick %.0f us",
                     sum[0] / sum[2], sum[1] / sum[2], HorrorDirector.averageMicros(), HorrorDirector.takeWorstMicros()));
         });

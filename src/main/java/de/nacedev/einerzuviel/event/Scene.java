@@ -27,6 +27,7 @@ public abstract class Scene {
     private boolean done;
     private boolean closed;
     private boolean triggered;
+    private boolean onDemand;
     private String problem;
 
     protected Scene(Ctx ctx) {
@@ -38,8 +39,10 @@ public abstract class Scene {
 
     // ------------------------------------------------------------------ von der Regie benutzt
 
-    public final boolean begin(HorrorEvent event) {
+    /** @param onDemand per Befehl gestartet: lieber sofort den Grund melden als auf eine Gelegenheit warten */
+    public final boolean begin(HorrorEvent event, boolean onDemand) {
         this.event = event;
+        this.onDemand = onDemand;
         return start();
     }
 
@@ -119,6 +122,15 @@ public abstract class Scene {
 
     protected final Snapshot now() {
         return mind.snapshot;
+    }
+
+    protected final boolean onDemand() {
+        return onDemand;
+    }
+
+    /** Gelten die Bedingungen des Ereignisses immer noch? */
+    protected final boolean stillFits() {
+        return event.condition().test(Ctx.of(player, mind));
     }
 
     /** Guter Moment fuer ein vorgemerktes Ereignis: keine Gefahr, nichts anderes laeuft oder lief gerade eben. */
