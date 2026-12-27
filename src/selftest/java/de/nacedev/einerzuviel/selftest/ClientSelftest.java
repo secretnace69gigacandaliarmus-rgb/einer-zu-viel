@@ -54,6 +54,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -63,7 +64,9 @@ import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -106,10 +109,13 @@ public final class ClientSelftest {
     private static Runnable onTick = () -> {};
     private static volatile int serverJobs;
     private static volatile String serverReason;
+    private static boolean walking;
+    private static boolean jumping;
 
     private static Site site;
     private static Vec3 forest;
     private static Vec3 cave;
+    private static Vec3 hills;
 
     // ------------------------------------------------------------------ Ablaufsteuerung
 
@@ -145,6 +151,17 @@ public final class ClientSelftest {
         if (!ON || event.phase != TickEvent.Phase.END) return;
         frames++;
         onFrame.run();
+    }
+
+    /** Laufen und Springen fuer den Test. Die Mod selbst darf danach noch eingreifen (Aussetzer). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInput(MovementInputUpdateEvent event) {
+        if (!ON) return;
+        if (walking) {
+            event.getInput().up = true;
+            event.getInput().forwardImpulse = 1f;
+        }
+        if (jumping) event.getInput().jumping = true;
     }
 
     private static void result(boolean ok, String text) {
@@ -422,7 +439,8 @@ public final class ClientSelftest {
             m.arcs.roomTemplate = RoomTemplate.capture(level, site.bed());
             m.routines.add(site.record(p));
             cave = hollow(level, ground);
-            note("Wald " + forest + ", Haus " + ground + ", Hoehle " + cave);
+            hills = view(level, spawn);
+            note("Wald " + forest + ", Haus " + ground + ", Hoehle " + cave + ", Aussicht " + hills);
         });
         teleport(() -> site.front(10), 180f);
         shot("04_haus");
@@ -444,6 +462,29 @@ public final class ClientSelftest {
             if (Spots.standable(level, b) && level.getBlockState(b.below()).is(Blocks.GRASS_BLOCK)) return p;
         }
         return surface(level, found.getFirst().getX(), found.getFirst().getZ());
+    }
+
+    /** Baumloses Land mit Hoehenunterschieden. */
+    private static Vec3 view(ServerLevel level, BlockPos from) {
+        Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(Biomes.PLAINS) || b.is(Biomes.MEADOW) || b.is(Biomes.SAVANNA)
+                || b.is(Biomes.SNOWY_PLAINS) || b.is(Biomes.DESERT) || b.is(Biomes.WINDSWEPT_HILLS), from, 5000, 32, 64);
+        if (found == null) return Vec3.atBottomCenterOf(from);
+        Vec3 best = null;
+        double spread = -1;
+        for (int i = 0; i < 40; i++) {
+            Vec3 p = surface(level, found.getFirst().getX() + level.random.nextInt(161) - 80, found.getFirst().getZ() + level.random.nextInt(161) - 80);
+            if (!Spots.standable(level, BlockPos.containing(p))) continue;
+            double highest = 0;
+            for (int k = 0; k < 8; k++) {
+                double a = k * Math.PI / 4;
+                highest = Math.max(highest, surface(level, (int) (p.x + Math.cos(a) * 70), (int) (p.z + Math.sin(a) * 70)).y - p.y);
+            }
+            if (highest > spread) {
+                spread = highest;
+                best = p;
+            }
+        }
+        return best == null ? surface(level, found.getFirst().getX(), found.getFirst().getZ()) : best;
     }
 
     private static BlockPos flat(ServerLevel level, BlockPos from) {
@@ -504,9 +545,9 @@ public final class ClientSelftest {
         shot("12_waldrand_danach");
         fov(70);
 
-        // Auf dem Huegel
-        teleport(() -> site.front(20), 0f);
-        event("huegel", 8);
+        // Auf dem Huegel: dort, wo man weit sehen kann
+        teleport(() -> hills, 0f);
+        event("huegel", 12);
         figureAppears("huegel");
         fov(30);
         act("hinsehen", ClientSelftest::lookAtFigure);
@@ -524,7 +565,7 @@ public final class ClientSelftest {
             teleport(() -> site.front(4), 0f);
             event("gruss", 8);
             figureAppears("gruss");
-            fov(phase == 3 ? 30 : 22);
+            fov(30);
             act("hinsehen", () -> onTick = ClientSelftest::lookAtFigure);
             idle(5);
             shot("2" + phase + "_gruss_phase" + phase);
@@ -662,9 +703,9 @@ public final class ClientSelftest {
         long[] clock = {0};
         Vec3[] at = {null};
         time(18000);
-        act("losgehen", () -> MC.options.keyUp.setDown(true));
+        act("losgehen", () -> walking = true);
         idle(700);
-        act("stehen", () -> MC.options.keyUp.setDown(false));
+        act("stehen", () -> walking = false);
         act("Uhr merken", () -> {
             clock[0] = MC.level.getDayTime();
             at[0] = MC.player.position();
@@ -750,10 +791,10 @@ public final class ClientSelftest {
             SOUNDS.clear();
             MC.player.setYRot(0f);
             ClientEffects.receive(new EffectMessage(EffectMessage.Effect.ECHO_STEPS, 160, 10f, Vec3.ZERO));
-            MC.options.keyUp.setDown(true);
+            walking = true;
         });
         idle(90);
-        act("stehen", () -> MC.options.keyUp.setDown(false));
+        act("stehen", () -> walking = false);
         idle(25);
         act("Versatz pruefen", () -> {
             List<Played> own = SOUNDS.stream().filter(p -> p.sound().getLocation().getPath().endsWith(".step")).toList();
@@ -784,17 +825,17 @@ public final class ClientSelftest {
         teleport(() -> cave == null ? site.front(20) : cave, 0f);
         shot("60_hoehle");
         act("Hoehle erkunden", () -> {
-            MC.options.keyUp.setDown(true);
+            walking = true;
             onTick = () -> {
                 if (MC.level.getGameTime() % 30 == 0) MC.player.setYRot(MC.player.getYRot() + 70);
-                MC.options.keyJump.setDown(MC.player.horizontalCollision);
+                jumping = MC.player.horizontalCollision;
             };
         });
         idle(500);
         act("stehen bleiben", () -> {
             onTick = () -> {};
-            MC.options.keyUp.setDown(false);
-            MC.options.keyJump.setDown(false);
+            walking = false;
+            jumping = false;
         });
         long[] start = {0};
         event("zimmer", 1);
@@ -925,12 +966,12 @@ public final class ClientSelftest {
             long t = MC.level.getGameTime();
             if (t % 60 == 0) MC.player.setYRot(MC.player.getYRot() + (t / 60 * 77 % 120) - 60);
             boolean walk = t % 400 < 300;
-            MC.options.keyUp.setDown(walk);
-            MC.options.keyJump.setDown(walk && (MC.player.horizontalCollision || MC.player.isInWater()));
+            walking = walk;
+            jumping = walk && (MC.player.horizontalCollision || MC.player.isInWater());
             sum[0] += MC.getFps();
             sum[1] += server().getAverageTickTime();
             sum[2]++;
-            List<PlayerMind.LogEntry> log = List.copyOf(mind().log);
+            List<PlayerMind.LogEntry> log = new ArrayList<>(mind().log);
             for (int i = log.indexOf(last[0]) + 1; i < log.size(); i++) {
                 last[0] = log.get(i);
                 if (Events.byId(last[0].event()) != null) happened.merge(last[0].event(), 1, Integer::sum);
@@ -940,8 +981,8 @@ public final class ClientSelftest {
         shot("70_alltag");
         act("anhalten", () -> {
             onTick = () -> {};
-            MC.options.keyUp.setDown(false);
-            MC.options.keyJump.setDown(false);
+            walking = false;
+            jumping = false;
             note("Alltag in der echten Welt: " + happened);
             note(String.format("Bilder pro Sekunde (Software-Grafik) %.1f, Server %.2f ms pro Tick, davon Regie %.0f us, laengster Regie-Tick %.0f us",
                     sum[0] / sum[2], sum[1] / sum[2], HorrorDirector.averageMicros(), HorrorDirector.takeWorstMicros()));

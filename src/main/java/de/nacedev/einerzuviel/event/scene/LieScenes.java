@@ -203,7 +203,11 @@ public final class LieScenes {
         protected void tick() {
             if (until < 0) {
                 if (age > 12000) finish();
-                else if (holdsCompass(player) && calm() && mind.presence.position() != null) {
+                else if (holdsCompass(player) && calm()) {
+                    if (mind.presence.position() == null) {
+                        float a = dice.between(0f, 6.283f);
+                        mind.presence.force(PresenceState.FAR, player.position().add(Math.cos(a) * 110, 0, Math.sin(a) * 110));
+                    }
                     until = age + dice.between(200, 400);
                     trigger();
                 }
