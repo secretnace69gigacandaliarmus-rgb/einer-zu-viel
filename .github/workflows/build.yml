@@ -1,8 +1,9 @@
-name: Bauen und testen
+name: Bauen, testen, veroeffentlichen
 
 on:
   push:
-    branches-ignore: ['testlauf', 'testlauf2', 'testlauf3']
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -30,13 +31,6 @@ jobs:
         with:
           name: einerzuviel
           path: build/libs/*.jar
-      - name: Datei zum Pruefen ablegen
-        if: github.ref_name == 'entwicklung'
-        run: |
-          mkdir -p /tmp/ablage && cp build/libs/*.jar /tmp/ablage/
-          cd /tmp/ablage && git init -q -b testlauf3 && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Datei aus Lauf ${{ github.run_id }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf3
 
   servertest:
     runs-on: ubuntu-latest
@@ -49,12 +43,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Jedes Ereignis auf einem echten Server ausloesen
-        env:
-          NUR: ${{ vars.NUR }}
         run: |
           chmod +x gradlew
           mkdir -p run-gametest && cp tools/testwelt.properties run-gametest/server.properties
-          ./gradlew runGameTestServer --no-daemon -Pnur="${NUR}"
+          ./gradlew runGameTestServer --no-daemon
 
   clienttest:
     runs-on: ubuntu-latest
@@ -89,13 +81,6 @@ jobs:
             run-selftest/ergebnis.txt
             run-selftest/logs/latest.log
             run-selftest/crash-reports
-      - name: Bilder auf einem Nebenzweig ablegen
-        if: always() && github.ref_name == 'entwicklung'
-        run: |
-          mkdir -p /tmp/ablage && cp -r run-selftest/screenshots run-selftest/ergebnis.txt run-selftest/logs/latest.log /tmp/ablage/ || true
-          cd /tmp/ablage && git init -q -b testlauf && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Bilder aus Lauf ${{ github.run_id }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf
 
   mehrspieler:
     runs-on: ubuntu-latest
@@ -115,15 +100,30 @@ jobs:
         run: |
           chmod +x gradlew
           bash tools/zwei-clients.sh
-          tail -n 40 gastgeber.log ../gast/gast.log
           cat run-gastgeber/ergebnis.txt ../gast/run-gast/ergebnis.txt
           ! grep -q FEHLER run-gastgeber/ergebnis.txt ../gast/run-gast/ergebnis.txt
-      - name: Bilder auf einem Nebenzweig ablegen
-        if: always() && github.ref_name == 'entwicklung'
-        run: |
-          mkdir -p /tmp/ablage/gastgeber /tmp/ablage/gast
-          cp -r run-gastgeber/screenshots run-gastgeber/ergebnis.txt run-gastgeber/logs/latest.log gastgeber.log /tmp/ablage/gastgeber/ || true
-          cp -r ../gast/run-gast/screenshots ../gast/run-gast/ergebnis.txt ../gast/run-gast/logs/latest.log ../gast/gast.log /tmp/ablage/gast/ || true
-          cd /tmp/ablage && git init -q -b testlauf2 && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Mehrspieler aus Lauf ${{ github.run_id }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf2
+
+  # Nur wenn der Bau und alle Server-Tests erfolgreich waren, gibt es eine neue Datei zum Herunterladen.
+  veroeffentlichen:
+    needs: [bauen, servertest]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: einerzuviel
+          path: fertig
+      - name: Version lesen
+        run: echo "VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Einer zu viel ${{ env.VERSION }}
+          body: |
+            Für **Minecraft 1.20.1 mit Forge 47**.
+
+            Die Datei `einerzuviel-${{ env.VERSION }}.jar` herunterladen und in den Ordner `mods` legen. Mehr ist nicht nötig.
+          files: fertig/*.jar
+          make_latest: true

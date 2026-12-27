@@ -805,7 +805,6 @@ public final class ClientSelftest {
         server("Kompass geben", 10, () -> {
             ServerPlayer p = me();
             p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COMPASS));
-            mind().presence.force(PresenceState.FAR, p.position().add(-90, 0, 60));
         });
         act("geradeaus sehen", () -> {
             MC.player.setXRot(10f);
@@ -815,6 +814,11 @@ public final class ClientSelftest {
         float[] normal = {0};
         act("Nadel merken", () -> normal[0] = needle());
         shot("41_kompass_normal");
+        server("Das Wesen steht genau gegenueber vom Weltspawn", 10, () -> {
+            ServerPlayer p = me();
+            Vec3 away = p.position().subtract(Vec3.atCenterOf(p.serverLevel().getSharedSpawnPos())).multiply(1, 0, 1).normalize();
+            mind().presence.force(PresenceState.FAR, p.position().add(away.scale(110)));
+        });
         event("nadel", 1);
         waitFor("nadel", 10);
         idle(60);

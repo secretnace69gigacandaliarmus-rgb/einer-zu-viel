@@ -18,7 +18,7 @@ Psychologischer Horror für **Minecraft 1.20.1 mit Forge 47**. Kein Monster, das
    - Linux: `~/.minecraft/mods`
 4. Minecraft mit dem Forge-Profil starten und spielen, wie du sonst auch spielst.
 
-Auf einem Server muss die Mod sowohl beim Server als auch bei jedem Spieler im Ordner `mods` liegen. Weitere Mods braucht sie nicht.
+Wer mit anderen spielt, braucht die Mod auf dem Server und bei jedem Spieler im Ordner `mods`. Das gilt auch für „Im LAN öffnen“. Weitere Mods braucht sie nicht.
 
 ### So geht es los
 
@@ -85,9 +85,12 @@ Ein guter erster Eindruck: einen Wald suchen, `/einerzuviel stufe 2`, dann `/ein
 ./gradlew runClient             startet Minecraft mit der Mod
 ./gradlew runGameTestServer     löst jedes Ereignis auf einem Testserver aus und prüft es
 ./gradlew runSelftestClient     spielt im echten Client und macht Bildschirmfotos
+bash tools/zwei-clients.sh      zwei echte Clients spielen zusammen (Linux mit xvfb)
 ```
 
 Vor `runGameTestServer` einmal `tools/testwelt.properties` nach `run-gametest/server.properties` kopieren. Gebraucht wird Java 17. Gradle lädt den Rest selbst.
+
+Auf GitHub laufen Bau und Tests bei jeder Änderung von allein. Steht in `gradle.properties` eine neue `mod_version`, erscheint danach unter Releases eine neue Datei.
 
 | Ordner | Inhalt |
 |---|---|
