@@ -7,5 +7,6 @@
 .idea/
 /bin/
 /mcmodsrepo/
-/run-gametest/
-/run-selftest/
+/run-*/
+/gast.log
+/gastgeber.log

@@ -2,7 +2,7 @@ name: Bauen und testen
 
 on:
   push:
-    branches-ignore: ['testlauf', 'testlauf2']
+    branches-ignore: ['testlauf', 'testlauf2', 'testlauf3']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,13 @@ jobs:
         with:
           name: einerzuviel
           path: build/libs/*.jar
+      - name: Datei zum Pruefen ablegen
+        if: github.ref_name == 'entwicklung'
+        run: |
+          mkdir -p /tmp/ablage && cp build/libs/*.jar /tmp/ablage/
+          cd /tmp/ablage && git init -q -b testlauf3 && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "Datei aus Lauf ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" testlauf3
 
   servertest:
     runs-on: ubuntu-latest

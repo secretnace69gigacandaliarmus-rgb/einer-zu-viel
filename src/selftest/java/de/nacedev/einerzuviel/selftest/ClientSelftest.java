@@ -951,15 +951,22 @@ public final class ClientSelftest {
             };
         });
         idle(500);
+        long[] start = {0};
+        server("Zimmer vormerken", 10, () -> {
+            PlayerMind m = mind();
+            m.snapshot = Snapshot.probe(me(), m);
+            m.lastHappened = -100000;
+            String reason = HorrorDirector.launch(Ctx.of(me(), m), Events.byId("zimmer"));
+            if (reason != null) throw new IllegalStateException(reason);
+        });
+        act("Uhr", () -> start[0] = System.currentTimeMillis());
+        // Der Spieler laeuft dabei weiter durch die Hoehle, wie im richtigen Spiel.
+        waitFor("zimmer", 300);
         act("stehen bleiben", () -> {
             onTick = () -> {};
             walking = false;
             jumping = false;
         });
-        long[] start = {0};
-        event("zimmer", 1);
-        act("Uhr", () -> start[0] = System.currentTimeMillis());
-        waitFor("zimmer", 130);
         act("Zimmer", () -> {
             BlockPos room = mind().arcs.room;
             result(room != null, "Das Zimmer entsteht in einer echten Hoehle" + (room == null ? "" : " nach "

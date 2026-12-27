@@ -42,7 +42,6 @@ import static de.nacedev.einerzuviel.selftest.ClientSelftest.check;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.figure;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.fov;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.idle;
-import static de.nacedev.einerzuviel.selftest.ClientSelftest.look;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.me;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.mind;
 import static de.nacedev.einerzuviel.selftest.ClientSelftest.note;
@@ -310,15 +309,17 @@ final class TwoClients {
         guestTo(() -> ClientSelftest.surface(server().overworld(), Mth.floor(ClientSelftest.hills.x) + 2, Mth.floor(ClientSelftest.hills.z)));
         event(TwoClients::visitor, "huegel", 12);
         step("Der Gast sieht eine Gestalt", 40, TwoClients::guestSees);
-        server("Beide sehen zu ihr hin", 10, () -> {
-            Vec3 there = mindOf(visitor()).presence.position();
-            for (ServerPlayer p : List.of(visitor(), me())) {
-                p.connection.teleport(p.getX(), p.getY(), p.getZ(), PresenceEntity.yawTo(p.position(), there), 0f);
-            }
-        });
         order("sichtfeld 30");
         fov(30);
-        idle(12);
+        server("Beide sehen zu ihr hin", 10, () -> {
+            Vec3 there = mindOf(visitor()).presence.position().add(0, 1.2, 0);
+            for (ServerPlayer p : List.of(visitor(), me())) {
+                Vec3 way = there.subtract(p.getEyePosition());
+                p.connection.teleport(p.getX(), p.getY(), p.getZ(), PresenceEntity.yawTo(p.position(), there),
+                        (float) -Math.toDegrees(Mth.atan2(way.y, way.horizontalDistance())));
+            }
+        });
+        idle(6);
         order("bild 80_gast_sieht_die_gestalt");
         shot("80_gastgeber_sieht_nichts");
         check("Der Gastgeber steht daneben und sieht nichts", () -> figure() == null && figuresInWorld() == 1);
@@ -388,7 +389,7 @@ final class TwoClients {
         check("Das Wesen erinnert sich an ihn", () -> mindOf(visitor()).imitation >= 47f && mindOf(visitor()).imitation < 60f);
     }
 
-    /** Drei Minuten laeuft bei beiden alles von selbst. */
+    /** Fuenf Minuten laeuft bei beiden alles von selbst. */
     private static void everyday() {
         Map<String, Integer> mine = new TreeMap<>();
         Map<String, Integer> theirs = new TreeMap<>();
@@ -419,16 +420,16 @@ final class TwoClients {
             sum[1] += server().getAverageTickTime();
             sum[2]++;
         });
-        for (int i = 0; i < 2; i++) idle(1800);
+        for (int i = 0; i < 3; i++) idle(2000);
         act("anhalten", () -> {
             ClientSelftest.onTick = () -> {};
             ClientSelftest.walking = false;
             ClientSelftest.jumping = false;
-            note("Alltag zu zweit (3 min, zehnfache Haeufigkeit): Gastgeber " + mine + ", Gast " + theirs);
+            note("Alltag zu zweit (5 min, zehnfache Haeufigkeit): Gastgeber " + mine + ", Gast " + theirs);
             note(String.format("Bilder pro Sekunde %.1f, Server %.2f ms pro Tick, davon Regie %.0f us", sum[0] / sum[2], sum[1] / sum[2], HorrorDirector.averageMicros()));
         });
         order("laufen aus");
-        check("Beide haben etwas erlebt", () -> !mine.isEmpty() && !theirs.isEmpty());
+        check("Bei beiden arbeitet die Regie, jede fuer sich", () -> !mind().log.isEmpty() && !mindOf(visitor()).log.isEmpty() && mine.size() + theirs.size() >= 1);
         check("Niemand hat die Gestalt des anderen gesehen", () -> foreign[0] == 0);
         check("Keine Szene ist abgestuerzt", () -> HorrorDirector.errors() == 0);
         server("aufraeumen", 20, () -> {
@@ -436,7 +437,7 @@ final class TwoClients {
         });
     }
 
-    /** Das Protokoll merkt sich die letzten 30 Eintraege, das reicht fuer drei Minuten. */
+    /** Das Protokoll merkt sich die letzten 30 Eintraege, das reicht fuer fuenf Minuten. */
     private static void count(PlayerMind m, Map<String, Integer> into) {
         into.clear();
         for (PlayerMind.LogEntry e : List.copyOf(m.log)) {

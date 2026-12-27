@@ -29,8 +29,8 @@ import java.util.List;
  * gebaut nur in massivem natuerlichem Gestein und nur ausser Sicht.
  */
 public final class CopiedRoom extends Scene {
-    private static final int SEARCH_TICKS = 2400;
-    private static final int TRIES_PER_TICK = 2;
+    private static final int SEARCH_TICKS = 6000;
+    private static final int TRIES_PER_TICK = 3;
     private static final int MAX_TUNNEL = 6;
     private static final int CAVE_WIDTH = 6;
 
