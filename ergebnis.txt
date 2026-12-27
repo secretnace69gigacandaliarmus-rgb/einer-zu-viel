@@ -1,0 +1,59 @@
+OK      Schalter im Menue wirkt
+OK      und steht in der Datei
+OK      Schalter wieder zurueck
+OK      Normale Survival-Welt, Mod ist aktiv
+INFO    Wald (309.5, 64.0, -323.5), Haus BlockPos{x=181, y=68, z=-292}, Hoehle (172.5, 29.0, -293.5), Aussicht (-341.5, 72.0, 536.5)
+INFO    Platz gefunden in echter Landschaft (48 Versuche): Waldrand 27 %, Huegel 16 %, Gruss 31 %, Augenwinkel 39 %
+OK      Gestalt verschwindet wieder: waldrand
+OK      Gestalt verschwindet wieder: huegel
+OK      Gestalt duckt sich mit (Phase 3)
+OK      Gruss erkannt (Phase 3)
+OK      Gestalt duckt sich mit (Phase 4)
+OK      Gruss erkannt (Phase 4)
+OK      Gestalt verschwindet wieder: Nahaufnahme
+OK      Gestalt verschwindet wieder: Nahaufnahme
+OK      Einstellung eigenerSkin wirkt: Helligkeit 0.31 mit, 0.01 ohne
+OK      Gestalt verschwindet wieder: Nahaufnahme
+OK      Gestalt verschwindet wieder: fenster
+OK      Gestalt verschwindet wieder: probe
+OK      Gestalt verschwindet wieder: schreck
+OK      Schreck war zu sehen
+OK      Zwei Spielerpfeile auf der Karte
+OK      Danach nur noch ein Pfeil
+FEHLER  Kompassnadel zeigt woandershin
+OK      Kompassnadel ist wieder normal
+OK      Nebel ist weg
+OK      Bild ist schwarz und der Koerper gehorcht nicht
+OK      Man sieht wieder
+OK      Es ist Zeit vergangen
+INFO    Aussetzer hat 20 Bloecke versetzt
+OK      Einstellung aussetzerKostetZeit wirkt
+OK      Klang laeuft wirklich: fluestern
+OK      Klang laeuft wirklich: stimme
+OK      Klang laeuft wirklich: atem
+OK      Klang laeuft wirklich: klopfen
+OK      Klang laeuft wirklich: kratzen
+OK      Klang laeuft wirklich: knarren
+OK      Klang laeuft wirklich: rascheln
+OK      Klang laeuft wirklich: druck
+OK      Klang laeuft wirklich: aussetzer
+OK      Nie zweimal dieselbe Aufnahme hintereinander
+OK      Stille: Kuh, Regen und ferne Bloecke sind nicht zu hoeren
+OK      Stille: Monster, eigene Schritte und eigene Truhe bleiben hoerbar
+OK      Danach ist die Kuh wieder da
+OK      Versatz: 12 eigene Schritte, 12 von hinten
+OK      Tonsystem merkt, dass es lauter geworden ist
+INFO    Tonsystem: Sounds: 8/247 + 0/8
+OK      Einstellung nebel wirkt
+INFO    Sichtweite 128, mit Nebel 64, abgeschaltet 128
+OK      Einstellung stille wirkt
+OK      Einstellung lautstaerke wirkt
+OK      Das Zimmer entsteht in einer echten Hoehle nach 2 s, 32 Bloecke entfernt
+OK      Nest enthaelt das Buch
+INFO    Alltag in der echten Welt (575 s, fuenffache Haeufigkeit): {augenwinkel=1, nebel=1, stille=1}
+INFO    Orte in Sekunden {CAVE=54, CAVE nachts=39, FOREST=171, FOREST nachts=104, HOME=20, HOME nachts=4, OPEN=139, OPEN nachts=138, WATER=6, WATER nachts=13}, Wesen {BELOW=108, FAR=73, FOLLOWS=138, RESTS=13, WATCHES=356}, in Gefahr 121 s
+INFO    Bilder pro Sekunde (Software-Grafik) 29.1, Server 8.91 ms pro Tick, davon Regie 10 us, laengster Regie-Tick 6406 us
+OK      Von selbst sind Ereignisse passiert
+OK      Keine Szene ist abgestuerzt
+OK      Weltdaten der Mod sind gespeichert
+OK      Nach dem Verlassen ist alles zurueckgesetzt
